@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>AI 情报站</title>
+<style>
+:root{
+  --paper:#FAF7F0;
+  --paper-2:#FFFFFF;
+  --ink:#14161A;
+  --ink-2:#3F444D;
+  --muted:#565C65;
+  --faint:#6E737C;
+  --rule:#D5CFC1;
+  --rule-soft:#EBE6DA;
+  --red:#A83A1E;
+  --teal:#1D4645;
+  --plum:#57467A;
+  --green:#2C5F45;
+  --slate:#5D6470;
+  --amber:#8A5A12;
+
+  --serif:"Instrument Serif",Georgia,"Times New Roman","Songti SC","SimSun",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Consolas,"Liberation Mono",monospace;
+
+  --ease:cubic-bezier(.22,.68,.28,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font:15px/1.6 var(--sans);
+  -webkit-font-smoothing:antialiased;
+  text-wrap:pretty;
+}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+::selection{background:#E8DFC8;color:var(--ink)}
+
+/* ============ 刊头 ============ */
+.masthead{max-width:1180px;margin:0 auto;padding:26px 24px 0}
+.mast-row{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.logo{
+  font-family:var(--serif);
+  font-size:30px;line-height:1;font-weight:400;letter-spacing:-.01em;
+}
+.logo .cn{font-family:var(--sans);font-size:26px;font-weight:800;letter-spacing:-.02em;vertical-align:baseline}
+.mast-date{text-align:right;font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--muted);letter-spacing:.02em}
+.mast-date .d{display:block;font-size:13px;color:var(--ink-2);letter-spacing:.06em}
+.rule-double{
+  margin:12px 0 0;height:0;
+  border-top:2.5px solid var(--ink);
+  border-bottom:1px solid var(--ink);
+  padding-top:3px;
+}
+.mast-meta{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:8px 0 0;font-size:11.5px;color:var(--faint);
+  font-variant-numeric:tabular-nums;letter-spacing:.02em;
+}
+.mast-meta .sp{flex:1}
+.views{display:flex;gap:2px}
+.views button{
+  font-size:11.5px;letter-spacing:.04em;padding:2px 7px;border-radius:3px;
+  color:var(--faint);transition:color .18s,background .18s;
+}
+.views button:hover{color:var(--ink-2);background:var(--rule-soft)}
+.views button[aria-pressed="true"]{color:var(--paper);background:var(--ink);font-weight:600}
+
+/* ============ 控制条 ============ */
+.controls{
+  position:sticky;top:0;z-index:30;
+  background:rgba(250,247,240,.95);
+  -webkit-backdrop-filter:saturate(150%) blur(10px);
+  backdrop-filter:saturate(150%) blur(10px);
+  border-bottom:1px solid var(--rule);
+  margin-top:14px;
+}
+.controls .inner{
+  max-width:1180px;margin:0 auto;padding:7px 24px;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"t s" "k k";column-gap:18px;align-items:center;
+}
+#rowTime{grid-area:t}
+#rowKind{grid-area:k}
+.frow{display:flex;align-items:center;gap:3px;overflow-x:auto;scrollbar-width:none}
+.frow::-webkit-scrollbar{display:none}
+#rowKind{padding-top:4px;border-top:1px dotted var(--rule-soft)}
+.chip{
+  flex:none;font-size:12.5px;line-height:1;padding:5px 8px;border-radius:3px;
+  color:var(--muted);white-space:nowrap;
+  transition:color .16s,background .16s;
+}
+.chip:hover{color:var(--ink);background:var(--rule-soft)}
+.chip[aria-pressed="true"]{color:var(--paper);background:var(--ink);font-weight:600}
+.chip .n{font-variant-numeric:tabular-nums;color:var(--faint);margin-left:4px;font-size:11px}
+.chip[aria-pressed="true"] .n{color:rgba(255,255,255,.78)}
+.sep{flex:none;width:1px;height:13px;background:var(--rule);margin:0 5px}
+.search{
+  grid-area:s;display:flex;align-items:center;gap:5px;
+  border-bottom:1px solid var(--rule);padding:2px 2px 3px;
+  transition:border-color .18s;
+}
+.search:focus-within{border-color:var(--ink)}
+.search input{
+  font:inherit;font-size:12.5px;width:110px;border:0;outline:0;background:none;color:var(--ink);
+}
+.search input::placeholder{color:var(--faint)}
+.search svg{width:11px;height:11px;flex:none;stroke:var(--faint);fill:none;stroke-width:1.8}
+
+/* ============ 版面 ============ */
+.shell{
+  max-width:1180px;margin:0 auto;padding:0 24px 80px;
+  display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:44px;align-items:start;
+}
+main{min-width:0;padding-top:4px}
+
+/* ============ 头条 ============ */
+.lead{
+  padding:22px 0 24px;border-bottom:2.5px solid var(--ink);
+  animation:rise .5s var(--ease) both;
+}
+.lead-kicker{
+  display:flex;align-items:center;gap:7px;
+  font-size:11px;font-weight:700;letter-spacing:.16em;
+  color:var(--red);margin-bottom:9px;
+}
+.lead-kicker::before{content:"";width:14px;height:2px;background:var(--red)}
+.lead-title{
+  display:block;font-family:var(--serif);
+  font-size:clamp(26px,3.6vw,40px);line-height:1.16;font-weight:700;letter-spacing:-.015em;
+  transition:opacity .2s;
+}
+.lead-title:hover{opacity:.62}
+.lead-sum{
+  margin-top:11px;font-size:14.5px;line-height:1.72;color:var(--ink-2);max-width:62ch;
+}
+.lead-meta{
+  margin-top:11px;display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+  font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums;
+}
+.lead-meta .go{color:var(--ink-2);border-bottom:1px solid var(--rule);padding-bottom:1px}
+.lead-meta .go:hover{border-color:var(--ink)}
+
+/* ============ 分组 ============ */
+.grp{margin-top:30px}
+.grp:first-of-type{margin-top:26px}
+.grp-head{
+  display:flex;align-items:baseline;gap:9px;
+  padding-bottom:7px;border-bottom:1px solid var(--rule);
+}
+.grp-head h2{
+  font-size:11px;font-weight:800;letter-spacing:.15em;color:var(--ink);
+}
+.grp-head .cn{font-size:15px;font-weight:700;letter-spacing:-.01em}
+.grp-head .c{
+  margin-left:auto;font-size:11px;color:var(--faint);
+  font-variant-numeric:tabular-nums;letter-spacing:.04em;
+}
+ul{list-style:none}
+
+.row{
+  display:grid;grid-template-columns:46px minmax(0,1fr);gap:14px;
+  padding:11px 0 12px;border-bottom:1px solid var(--rule-soft);
+  animation:rise .42s var(--ease) both;
+  transition:background .16s;
+}
+.row:last-child{border-bottom:0}
+.row:hover{background:rgba(20,22,26,.017)}
+.row .t{
+  font-family:var(--mono);font-size:11px;color:var(--faint);
+  font-variant-numeric:tabular-nums;letter-spacing:-.01em;padding-top:3px;
+}
+.row .c{min-width:0}
+.h{
+  display:block;font-size:15.5px;line-height:1.46;font-weight:650;letter-spacing:-.008em;
+  transition:color .16s;
+}
+.h:hover{color:var(--red);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.s{
+  margin-top:4px;font-size:13.5px;line-height:1.68;color:var(--ink-2);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.row.open .s{-webkit-line-clamp:unset;display:block}
+.m{
+  margin-top:5px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  font-size:11px;color:var(--faint);letter-spacing:.02em;
+}
+.k{
+  font-size:11px;font-weight:800;letter-spacing:.06em;
+  padding:2px 5px 1.5px;border-radius:2px;line-height:1.3;
+}
+.k[data-k="quota"]{color:var(--red);background:#F7E9E2}
+.k[data-k="explore"]{color:var(--amber);background:#F7EEDC}
+.k[data-k="tool"]{color:var(--teal);background:#E4EDEA}
+.k[data-k="skill"]{color:var(--plum);background:#EDE8F4}
+.k[data-k="model"]{color:var(--green);background:#E3EEE8}
+.k[data-k="news"]{color:var(--slate);background:#EDEDEA}
+.more{
+  margin-top:5px;font-size:11px;color:var(--faint);letter-spacing:.03em;
+  border-bottom:1px dotted var(--rule);padding-bottom:1px;
+}
+.more:hover{color:var(--ink-2);border-color:var(--ink-2)}
+
+.empty{padding:70px 0;text-align:center;color:var(--faint);font-size:13.5px;line-height:2}
+.empty button{color:var(--red);border-bottom:1px solid currentColor;padding-bottom:1px}
+
+/* ============ 右栏 ============ */
+.rail{
+  position:sticky;top:76px;padding-top:26px;
+  display:flex;flex-direction:column;gap:26px;
+}
+.rail-sec h3{
+  font-size:11px;font-weight:800;letter-spacing:.16em;
+  color:var(--ink);padding-bottom:6px;border-bottom:1px solid var(--ink);margin-bottom:2px;
+}
+.rail-item{
+  display:block;padding:9px 0 8px;border-bottom:1px dotted var(--rule);
+  animation:rise .45s var(--ease) both;
+}
+.rail-item:last-child{border-bottom:0}
+.rail-item .rt{font-size:13px;line-height:1.5;font-weight:650;transition:color .16s}
+.rail-item .rt b{font-weight:800;color:var(--ink)}
+.rail-item:hover .rt{color:var(--red)}
+.rail-item .rs{
+  margin-top:2px;font-size:11.5px;line-height:1.55;color:var(--muted);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.rail-item .rm{
+  margin-top:5px;display:flex;align-items:center;gap:6px;
+  font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;letter-spacing:.03em;
+}
+.pill{
+  font-size:11px;font-weight:800;letter-spacing:.04em;
+  padding:1px 5px;border-radius:2px;line-height:1.35;
+}
+.pill[data-s="confirmed"]{color:#24543C;background:#DDEAE4}
+.pill[data-s="announced"]{color:#7A4E0C;background:#F3E7CE}
+.stat{display:flex;align-items:baseline;justify-content:space-between;padding:6px 0 0;font-size:12.5px}
+.stat .sn{color:var(--ink-2)}
+.stat .sv{font-family:var(--mono);font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.bar{height:2px;background:var(--rule-soft);margin:4px 0 1px;position:relative;overflow:hidden;border-radius:1px}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ink);opacity:.55;border-radius:1px}
+
+footer{
+  max-width:1180px;margin:0 auto;padding:22px 24px 56px;
+  border-top:1px solid var(--rule);
+  font-size:11px;line-height:1.9;color:var(--faint);letter-spacing:.01em;
+}
+footer b{color:var(--ink-2);font-weight:600}
+
+@keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+main.swap{animation:fade .22s var(--ease)}
+
+@media (max-width:1024px){
+  .shell{grid-template-columns:1fr;gap:0}
+  .rail{display:none}
+}
+@media (max-width:600px){
+  .masthead{padding:18px 16px 0}
+  .logo .cn{font-size:21px}
+  .logo{font-size:24px}
+  .controls .inner{padding:6px 16px;grid-template-columns:1fr;grid-template-areas:"t" "k" "s";row-gap:3px}
+  .chip{padding:6px 9px;font-size:12.5px}
+  .frow{-webkit-mask-image:linear-gradient(90deg,#000 91%,transparent);mask-image:linear-gradient(90deg,#000 91%,transparent)}
+  .search{width:100%;padding:4px 0 3px}
+  .search input{width:100%}
+  .shell{padding:0 16px 56px}
+  .lead{padding:18px 0 20px}
+  .lead-title{font-size:26px}
+  .lead-sum{font-size:14px}
+  .row{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:10px 0 11px}
+  .h{font-size:15px}
+  .s{font-size:13px}
+  .row.open .s{-webkit-line-clamp:unset}
+  footer{padding:18px 16px 44px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="mast-row">
+    <h1 class="logo"><span class="cn">AI 情报站</span></h1>
+    <div class="mast-date">
+      <span class="d" id="today">—</span>
+      <span id="weekday">—</span>
+    </div>
+  </div>
+  <div class="rule-double"></div>
+  <div class="mast-meta">
+    <span id="count">—</span>
+    <span>·</span>
+    <span id="updated">—</span>
+    <span class="sp"></span>
+    <div class="views" role="group" aria-label="视图">
+      <button data-view="day" aria-pressed="true">按天</button>
+      <button data-view="kind" aria-pressed="false">按类型</button>
+      <button data-view="src" aria-pressed="false">按来源</button>
+    </div>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="inner">
+    <div class="frow" id="rowTime" role="group" aria-label="时间"></div>
+    <div class="frow" id="rowKind" role="group" aria-label="类型与来源"></div>
+    <label class="search">
+      <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg>
+      <input id="q" type="search" placeholder="搜索" autocomplete="off">
+    </label>
+  </div>
+</div>
+
+<div class="shell">
+  <main id="main"></main>
+  <aside class="rail" id="rail"></aside>
+</div>
+
+<footer>
+  <b>排序</b>　额度与定价变化在前，能装能跑的工具其次，然后是 Skill 与方法、模型发布、行业新闻。<br>
+  <b>来源</b>　AI Hot（日报 / 热点 / 额度重置）、橘鸦 AI 早报、B站宝藏研究社、GitHub 上你 star 的仓库。<br>
+  <b>说明</b>　摘要来自来源站点，不是原文；标题都能点回原链接核对。小红书的红枫、炒肉多尚未接通。
+</footer>
+
+<script>
+const DATA = {"fetchedAt":"2026-11-30T09:44:42+08:00","items":[{"title":"Gemini 订阅负责人回应黑五优惠：需求旺盛，未能扩大范围","summary":"针对用户询问黑五优惠的情况，Gemini 订阅产品负责人表示，抢先优惠已按计划结束，因需求过于旺盛，今年未能扩大优惠范围。此前 Google 曾预告会为未订阅用户提供优惠。","url":"https://x.com/vikaskansalHQ/status/2127133151126565059","source":"橘鸦 AI 早报","time":"2026-11-30T08:50:34+08:00","feed":"juya","kind":"model"},{"title":"Antigravity CLI v1.5.20 出现 Banked resets 功能","summary":"Antigravity CLI 更新到 v1.5.20 后出现了 Banked resets 功能：有次数、会过期的重置额度，需手动领取，据称剩余额度低于 20% 才有资格领用，领后补到 100%，每周周期不变。该功能仍不可用，官方更新日志尚未提及。","url":"https://x.com/lyraxana/status/2125981495827271826","source":"橘鸦 AI 早报","time":"2026-11-30T08:50:34+08:00","feed":"juya","kind":"quota"},{"title":"Google DeepMind 负责人谈 Gemini 能力提升：递归自我改进发挥作用","summary":"据报道，Google DeepMind 负责人 Koray Kavukcuoglu 近日表示，递归自我改进推动了 Gemini 的能力提升，也让 Google 能够更快地发布模型。他称，保持前沿地位是首要任务，Google 不会完全放弃人工监督。","url":"https://www.ft.com/content/f39caa56-dcac-4a01-83d2-64979e5709b1?syn-25a6b1a6=1","source":"橘鸦 AI 早报","time":"2026-11-30T08:50:34+08:00","feed":"juya","kind":"model"},{"title":"Character.AI 计划拍卖私聊记录，美检察长联盟要求法院否决","summary":"据加州司法部称，Character.AI 计划拍卖平台及美国用户的私聊记录，其中包括未成年人账户的数据。一个由 42 名总检察长组成的联盟认为交易条款缺乏隐私保障，已请求破产法院否决这笔交易。","url":"https://oag.ca.gov/news/press-releases/attorney-general-bonta-opposes-asset-sale-characterai-amid-child-safety-concerns","source":"橘鸦 AI 早报","time":"2026-11-30T08:50:34+08:00","feed":"juya","kind":"news"},{"title":"用户被封 Google 账号引发调查","summary":"Railway 工程师 Noah 称使用 Antigravity 时，尚未提交验证，Google 账号就被封。他后来称账号已解封，并称长期闲置后激活试用触发欺诈检测。Antigravity 负责人 Varun Mohan 称，此次封禁与使用 Antigravity 无关。","url":"https://x.com/itsnoahd/status/2126815531189596363","source":"橘鸦 AI 早报","time":"2026-11-30T08:50:34+08:00","feed":"juya","kind":"news"},{"title":"Musk 称 Google 有意从 SpaceX 租用更多算力","summary":"Elon Musk 在 X 上表示，Google 已表达从 SpaceX 租用更多算力的意愿。SpaceX 与 Google 现有一项多年云服务协议，期限至 2029 年 6 月。Musk 还称，SpaceX 算力的 GPU 平均租赁价格正在上涨。","url":"https://x.com/elonmusk/status/2126572259896623544","source":"橘鸦 AI 早报","time":"2026-11-30T08:50:34+08:00","feed":"juya","kind":"news"},{"title":"21 位密码学家成立 CIRG，首份声明即将发布","summary":"21 位密码学家成立 CIRG，就密码破解事件的披露和应对提供建议，其网站已挂出一份尚未发布的声明。有计算机科学家称，据其掌握的信息，AI 实验室将很快公布理论密码分析重大突破，但不会让现有密码系统立即陷入危险。","url":"https://cirg.org/","source":"橘鸦 AI 早报","time":"2026-11-30T08:50:34+08:00","feed":"juya","kind":"news"},{"title":"研报摘要称 GLM-5.5 计划年末发布","summary":"据 Macrostream 转述的高盛研报，智谱管理层表示，下一代旗舰模型 GLM-5.5 计划年末发布，参数规模为 GLM-5.4 的四倍，预训练已完成、后训练进入最后阶段，并将采用全新架构。智谱预计该模型将在中国达到最先进水平，尤其是代码生成。","url":"https://www.macrostream.ai/articles/6b0a5172cdb682e4b86ac1b1","source":"橘鸦 AI 早报","time":"2026-11-30T08:50:34+08:00","feed":"juya","kind":"news"},{"title":"爆料称撤回的复现指南暴露小米未发布模型 MiMo-V3","summary":"有爆料账号称，一份提交到 DeepSeek 推理框架 DeepInfer 的性能复现指南曝光了小米未发布的 MiMo-V3 模型，两分钟后被撤回。帖文称该模型在 8 块 B300 上与 DeepSeek-V4.1-Flash 一同测试，小米官方尚未确认相关信息。","url":"https://x.com/aitrackerbot/status/2126790982247022748","source":"橘鸦 AI 早报","time":"2026-11-30T08:50:34+08:00","feed":"juya","kind":"model"},{"title":"Prospero：原生 C++ 写的编码 harness，单文件 exe，声称省两个数量级资源","summary":"skeeto（Christopher Wellons）发布，Unlicense。作者的原话是「harness 本质就是 curl 加 popen，不该吃掉几个 G 内存」，Windows/macOS/Linux 各一个可执行文件，支持 OpenAI 与 Anthropic 接口，能接 llama.cpp、vLLM。省资源这个说法没有 benchmark 支撑，先当参考。","url":"https://aiweekly.co/alerts/skeeto-releases-prospero-a-native-c-coding-harness-for-llms","source":"探索 · HN","time":"2026-11-30T08:40:00+08:00","feed":"explore","kind":"explore"},{"title":"Mercury CLI：把「验证」做进 harness——改文件先算锚点，再审一遍","summary":"作者押 2027 是 harness 之年，理由是模型换来换去，只有外面那层能便宜地验证。读文件生成内容锚点，文件被别人改过就写不进去；多文件改动先预览再逐个校验摘要；重构走 LSP 和 tree-sitter 而不是正则。内置 DAP 调试器，/verify 交给另一个 agent 出 PASS/FAIL。Apache 2.0。","url":"https://mercury-cli.ai/notes/2027-will-be-the-year-of-the-harness/","source":"探索 · HN","time":"2026-11-30T08:36:00+08:00","feed":"explore","kind":"explore"},{"title":"MomongaCode：给 agent 的记忆绑文件哈希，源码一改就标记过期","summary":"日本开发者做的终端 coding agent，MIT。记忆条目可以绑定源文件路径和 SHA-256，文件被改后自动标成「可能过期」，防止拿旧前提乱改；新记忆先挂待确认，人批了才生效。上下文预算按记忆实际命中率自动缩放。Windows 有 PowerShell 一键装。","url":"https://github.com/yuuichieguchi/MomongaCode","source":"探索 · Zenn","time":"2026-11-30T08:32:00+08:00","feed":"explore","kind":"explore"},{"title":"DreamCoder：Mastering Emacs 作者做的 coding harness 和 IDE","summary":"HN 292 分、125 条讨论。作者是写 Mastering Emacs 的 Mickey Petersen，把编辑器那套操作手感搬进 AI 编码界面。评论区吵得最多的还是同一个问题：harness 到底该多薄。","url":"https://news.ycombinator.com/item?id=50581110","source":"探索 · HN","time":"2026-11-30T08:28:00+08:00","feed":"explore","kind":"explore"},{"title":"Pizza：没有 while true 主循环，每轮都是状态机，会话写进不可变 SQLite","summary":"事件驱动结构，聊天和工具调用落进只追加的 SQLite 日志，界面、给模型的上下文、可以回退的分支树都从日志重建。支持上下文压缩、多个工作区互相通信、SSH 远程工作区，桌面和终端两种界面。","url":"https://ainews.leverageai.com.au/case/pizza-event-driven-coding-agent","source":"探索 · HN","time":"2026-11-30T08:24:00+08:00","feed":"explore","kind":"explore"},{"title":"Claude-BugHunter — A Claude Code skill bundle for bug hunting and external red-","summary":"A Claude Code skill bundle for bug hunting and external red-team work - 85 skills, 16 slash commands, 681 disclosed-report patterns curated across 24 core vulnerability classes, plus enterprise identity + infrastructure attack matrices.\nGitHub 日榜 1,221/天 · Python","url":"https://github.com/elementalsouls/Claude-BugHunter","source":"GitHub 热榜","time":"2026-11-30T08:00:00+08:00","feed":"ghtrend","kind":"tool"},{"title":"plannotator — The workspace to stay in the loop and on top of agents - sha","summary":"The workspace to stay in the loop and on top of agents - shape, decide, plan, annotate, review code, share with team, and send all feedback to agents with one click.\nGitHub 周榜 1,370/周 · TypeScript","url":"https://github.com/backnotprop/plannotator","source":"GitHub 热榜","time":"2026-11-30T08:00:00+08:00","feed":"ghtrend","kind":"tool"},{"title":"llm.asm — Qwen3-0.6B inference (12 KB), bare-metal bootable OS (22 KB)","summary":"Qwen3-0.6B inference (12 KB), bare-metal bootable OS (22 KB), and from-scratch Mini-GPT trainer with live Braille TUI (32 KB) in 100% pure x86-64 NASM assembly. Zero C, zero libc, zero dependencies.\nGitHub 新项目 3727 ★ · Python · 创建 2026-11-25","url":"https://github.com/alesha-pro/llm.asm","source":"GitHub 新项目","time":"2026-11-30T08:00:00+08:00","feed":"ghnew","kind":"tool"},{"title":"superpowers — An agentic skills framework & software development methodolo","summary":"An agentic skills framework & software development methodology that works.\nGitHub 日榜 826/天 · Shell","url":"https://github.com/obra/superpowers","source":"GitHub 热榜","time":"2026-11-30T07:59:59+08:00","feed":"ghtrend","kind":"tool"},{"title":"opengame — The Super Game Agent — the Unity & Unreal for AI agents, wit","summary":"The Super Game Agent — the Unity & Unreal for AI agents, with 100+ viral games to remix. Turn 20+ coding agents (Claude Code, Codex, DeepSeek, etc.) into a full-stack AI game studio. Build and publish 3D & mini-games to WeChat, Douyin, TikTok, Telegram, itch.io, and more.\nGitHub 新项目 3599 ★ · TypeScript · 创建 2026-11-25","url":"https://github.com/nexu-io/opengame","source":"GitHub 新项目","time":"2026-11-30T07:59:59+08:00","feed":"ghnew","kind":"tool"},{"title":"CLI-Anything — \"CLI-Anything: Making ALL Software Agent-Native\" -- CLI-Hub:","summary":"\"CLI-Anything: Making ALL Software Agent-Native\" -- CLI-Hub: https://clianything.cc/\nGitHub 日榜 622/天 · Python","url":"https://github.com/HKUDS/CLI-Anything","source":"GitHub 热榜","time":"2026-11-30T07:59:58+08:00","feed":"ghtrend","kind":"tool"},{"title":"modern-web-guidance-src — Keep your coding agent up to date with the latest web best p","summary":"Keep your coding agent up to date with the latest web best practices\nGitHub 周榜 1,662/周 · TypeScript","url":"https://github.com/GoogleChrome/modern-web-guidance-src","source":"GitHub 热榜","time":"2026-11-30T07:59:58+08:00","feed":"ghtrend","kind":"tool"},{"title":"100x-engineer-skill — 100x is a skill by a former Cursor engineer that turns promp","summary":"100x is a skill by a former Cursor engineer that turns prompts into formally verified, production-ready code\nGitHub 新项目 2328 ★ · JavaScript · 创建 2026-11-23","url":"https://github.com/DeadInternetStudios/100x-engineer-skill","source":"GitHub 新项目","time":"2026-11-30T07:59:58+08:00","feed":"ghnew","kind":"tool"},{"title":"minimind — 🧠 两小时从 0 训出你的 64M 大模型。Train your own 64M LLM from scratch in","summary":"🧠 两小时从 0 训出你的 64M 大模型。Train your own 64M LLM from scratch in 2 hours.\nGitHub 日榜 353/天 · Python","url":"https://github.com/jingyaogong/minimind","source":"GitHub 热榜","time":"2026-11-30T07:59:57+08:00","feed":"ghtrend","kind":"tool"},{"title":"nod — Open source personal agent with its own computer. It chases ","summary":"Open source personal agent with its own computer. It chases invoices, preps your calls and cancels trials on real websites, and asks before it acts. Runs on your machine with the model you choose. By n8n.\nGitHub 周榜 2,065/周 · TypeScript","url":"https://github.com/n8n-io/nod","source":"GitHub 热榜","time":"2026-11-30T07:59:57+08:00","feed":"ghtrend","kind":"tool"},{"title":"Cisco-OpenAI-Launch-Shirudo-Nov-23-Guarding-Agentic-API-Tool-Budgets — Cisco and OpenAI just launched Project Shirudo on November 2","summary":"Cisco and OpenAI just launched Project Shirudo on November 23, 2026 to help safeguard agentic AI—here is how developers pair technical guardrails with dedicated CoreGold US-issued virtual cards so automated workflows never overrun payment budgets.\nGitHub 新项目 60 ★ · 创建 2026-11-24","url":"https://github.com/chandraputrajogja-sudo/Cisco-OpenAI-Launch-Shirudo-Nov-23-Guarding-Agentic-API-Tool-Budgets","source":"GitHub 新项目","time":"2026-11-30T07:59:57+08:00","feed":"ghnew","kind":"tool"},{"title":"plugins — Cursor plugin specification and official plugins","summary":"Cursor plugin specification and official plugins\nGitHub 日榜 175/天 · TypeScript","url":"https://github.com/cursor/plugins","source":"GitHub 热榜","time":"2026-11-30T07:59:56+08:00","feed":"ghtrend","kind":"tool"},{"title":"open-code-review — Secure, fast, efficient, battle-tested at Alibaba's scale. H","summary":"Secure, fast, efficient, battle-tested at Alibaba's scale. Hybrid architecture code review tool: deterministic pipelines + LLM Agent, precise line-level comments, built-in multi-language ruleset (NPE, thread-safety, XSS, SQL injection), OpenAI & Anthropic comp\nGitHub 周榜 1,958/周 · Go","url":"https://github.com/alibaba/open-code-review","source":"GitHub 热榜","time":"2026-11-30T07:59:56+08:00","feed":"ghtrend","kind":"tool"},{"title":"Captae — Local media downloader and library for macOS, Windows and Li","summary":"Local media downloader and library for macOS, Windows and Linux, with a browser extension and an MCP server for AI assistants\nGitHub 新项目 1203 ★ · Rust · 创建 2026-11-26","url":"https://github.com/sol1560/Captae","source":"GitHub 新项目","time":"2026-11-30T07:59:56+08:00","feed":"ghnew","kind":"tool"},{"title":"firecrawl — Knowledge infrastructure to make your agents smarter. Search","summary":"Knowledge infrastructure to make your agents smarter. Search, scrape and access 550+ data providers through one API.\nGitHub 日榜 655/天 · TypeScript","url":"https://github.com/firecrawl/firecrawl","source":"GitHub 热榜","time":"2026-11-30T07:59:55+08:00","feed":"ghtrend","kind":"tool"},{"title":"caldrin-search-oss — SEO and AI-visibility platform with an MCP server. Self-host","summary":"SEO and AI-visibility platform with an MCP server. Self-host on Cloudflare with your own provider keys.\nGitHub 新项目 235 ★ · TypeScript · 创建 2026-11-25","url":"https://github.com/ankurmans/caldrin-search-oss","source":"GitHub 新项目","time":"2026-11-30T07:59:55+08:00","feed":"ghnew","kind":"tool"},{"title":"chrome-devtools-mcp — Chrome DevTools for coding agents","summary":"Chrome DevTools for coding agents\nGitHub 周榜 1,061/周 · TypeScript","url":"https://github.com/ChromeDevTools/chrome-devtools-mcp","source":"GitHub 热榜","time":"2026-11-30T07:59:54+08:00","feed":"ghtrend","kind":"tool"},{"title":"agent-desktop-fleet — Run many lightweight sandboxed Linux desktops for AI agents ","summary":"Run many lightweight sandboxed Linux desktops for AI agents on your own computer: microVMs, MCP tools and a live console\nGitHub 新项目 210 ★ · Go · 创建 2026-11-27","url":"https://github.com/CodeGeek04/agent-desktop-fleet","source":"GitHub 新项目","time":"2026-11-30T07:59:54+08:00","feed":"ghnew","kind":"tool"},{"title":"openvino — OpenVINO™ is an open source toolkit for optimizing and deplo","summary":"OpenVINO™ is an open source toolkit for optimizing and deploying AI inference\nGitHub 日榜 101/天 · C++","url":"https://github.com/openvinotoolkit/openvino","source":"GitHub 热榜","time":"2026-11-30T07:59:53+08:00","feed":"ghtrend","kind":"tool"},{"title":"claude-trading-skills — Claude Code skills for equity investors and traders — market","summary":"Claude Code skills for equity investors and traders — market analysis, technical charting, economic calendars, screeners, and trading strategy development.\nGitHub 周榜 1,220/周 · Python","url":"https://github.com/tradermonty/claude-trading-skills","source":"GitHub 热榜","time":"2026-11-30T07:59:53+08:00","feed":"ghtrend","kind":"tool"},{"title":"frontend-design-skill — Free frontend design skill for Claude Code, Codex and Cursor","summary":"Free frontend design skill for Claude Code, Codex and Cursor: designs your UI on a UX Pilot canvas, then builds it in your code\nGitHub 新项目 196 ★ · 创建 2026-11-25","url":"https://github.com/uxpilot-ai/frontend-design-skill","source":"GitHub 新项目","time":"2026-11-30T07:59:53+08:00","feed":"ghnew","kind":"tool"},{"title":"diagram-design — Editorial diagram design for Claude Code, Codex, GitHub Copi","summary":"Editorial diagram design for Claude Code, Codex, GitHub Copilot, Cursor, Factory Droid, Qoder, and Pi. 52 diagram types. Self-contained HTML + SVG. No shadows. No Mermaid slop.\nGitHub 日榜 530/天 · HTML","url":"https://github.com/cathrynlavery/diagram-design","source":"GitHub 热榜","time":"2026-11-30T07:59:52+08:00","feed":"ghtrend","kind":"tool"},{"title":"ag-ui — AG-UI: the Agent-User Interaction Protocol. Bring Agents int","summary":"AG-UI: the Agent-User Interaction Protocol. Bring Agents into Frontend Applications.\nGitHub 周榜 1,035/周 · TypeScript","url":"https://github.com/ag-ui-protocol/ag-ui","source":"GitHub 热榜","time":"2026-11-30T07:59:52+08:00","feed":"ghtrend","kind":"tool"},{"title":"cybedefend — Agentic ASPM, the open source Snyk alternative. A full secur","summary":"Agentic ASPM, the open source Snyk alternative. A full security audit in one command\nGitHub 新项目 167 ★ · TypeScript · 创建 2026-11-23","url":"https://github.com/CybeDefend/cybedefend","source":"GitHub 新项目","time":"2026-11-30T07:59:52+08:00","feed":"ghnew","kind":"tool"},{"title":"last30days-skill — AI agent skill that researches any topic across Reddit, X, Y","summary":"AI agent skill that researches any topic across Reddit, X, YouTube, HN, Polymarket, and the web - then synthesizes a grounded summary\nGitHub 日榜 552/天 · Python","url":"https://github.com/mvanhorn/last30days-skill","source":"GitHub 热榜","time":"2026-11-30T07:59:51+08:00","feed":"ghtrend","kind":"tool"},{"title":"astryx — An open source design system that's fully customizable and a","summary":"An open source design system that's fully customizable and agent ready\nGitHub 周榜 1,803/周 · TypeScript","url":"https://github.com/meta/astryx","source":"GitHub 热榜","time":"2026-11-30T07:59:51+08:00","feed":"ghtrend","kind":"tool"},{"title":"lumreels — Text to vertical video in 100+ styles: AI codes each scene (","summary":"Text to vertical video in 100+ styles: AI codes each scene (HTML/SVG/WebGL), renders a 9:16 MP4 with music and English/Vietnamese voice. MCP, CLI and REST for AI agents.\nGitHub 新项目 134 ★ · Python · 创建 2026-11-27","url":"https://github.com/lumtekvn/lumreels","source":"GitHub 新项目","time":"2026-11-30T07:59:51+08:00","feed":"ghnew","kind":"tool"},{"title":"stitch-skills — A library of Agent Skills designed to work with the Stitch M","summary":"A library of Agent Skills designed to work with the Stitch MCP server. Each skill follows the Agent Skills open standard, for compatibility with coding agents such as Antigravity, Gemini CLI, Claude Code, Cursor.\nGitHub 日榜 332/天 · TypeScript","url":"https://github.com/google-labs-code/stitch-skills","source":"GitHub 热榜","time":"2026-11-30T07:59:50+08:00","feed":"ghtrend","kind":"tool"},{"title":"ai-studio-skill — Free Claude skill for websites that move when you scroll: sc","summary":"Free Claude skill for websites that move when you scroll: scroll films, layered parallax, self-drawing paths. Built from the real source of Scrolltide builds and checked at scroll checkpoints on desktop and phone.\nGitHub 新项目 268 ★ · JavaScript · 创建 2026-11-23","url":"https://github.com/scrolltide/ai-studio-skill","source":"GitHub 新项目","time":"2026-11-30T07:59:50+08:00","feed":"ghnew","kind":"tool"},{"title":"app-store-compliance — Avoid common App Store and Google Play rejections. Open play","summary":"Avoid common App Store and Google Play rejections. Open playbook and pre-submission guard with 128 documented rejection patterns and fixes, privacy manifest and Data safety checks, 117 tracked deadlines (EU AI Act, DSA, COPPA, age laws), and a skill for AI cod\nGitHub 日榜 715/天 · Shell","url":"https://github.com/mjmirza/app-store-compliance","source":"GitHub 热榜","time":"2026-11-30T07:59:49+08:00","feed":"ghtrend","kind":"tool"},{"title":"final-round-ai-desktop — Final Round AI Desktop: Real-Time Interview Coaching, Speech","summary":"Final Round AI Desktop: Real-Time Interview Coaching, Speech Transcription, and Response Suggestions\nGitHub 新项目 211 ★ · HTML · 创建 2026-11-26","url":"https://github.com/thebodytheory01-commits/final-round-ai-desktop","source":"GitHub 新项目","time":"2026-11-30T07:59:49+08:00","feed":"ghnew","kind":"tool"},{"title":"opensre — The open-source agent for CI/CD reliability.","summary":"The open-source agent for CI/CD reliability.\nGitHub 日榜 309/天 · Python","url":"https://github.com/Tracer-Cloud/opensre","source":"GitHub 热榜","time":"2026-11-30T07:59:48+08:00","feed":"ghtrend","kind":"tool"},{"title":"obsidian-skills — Teach your agent to use Obsidian and open formats including ","summary":"Teach your agent to use Obsidian and open formats including Markdown, Bases, JSON Canvas.\nGitHub 周榜 1,465/周 · Shell","url":"https://github.com/obsidianmd/obsidian-skills","source":"GitHub 热榜","time":"2026-11-30T07:59:48+08:00","feed":"ghtrend","kind":"tool"},{"title":"family-migration-story — Soy ağacından kaynaklı aile tarihi raporu ve Türkçe seslendi","summary":"Soy ağacından kaynaklı aile tarihi raporu ve Türkçe seslendirmeli göç haritası videosu üreten Claude Code skill'i\nGitHub 新项目 161 ★ · Python · 创建 2026-11-26","url":"https://github.com/f/family-migration-story","source":"GitHub 新项目","time":"2026-11-30T07:59:48+08:00","feed":"ghnew","kind":"tool"},{"title":"univer — Build your own AI office with Univer Office SDK. Bring editi","summary":"Build your own AI office with Univer Office SDK. Bring editing, calculation, collaboration, and file processing into your product for people and AI agents. Built on an extensible open-source core.\nGitHub 周榜 1,068/周 · TypeScript","url":"https://github.com/dream-num/univer","source":"GitHub 热榜","time":"2026-11-30T07:59:47+08:00","feed":"ghtrend","kind":"tool"},{"title":"skills — Agent skills that validate, fix and build SKILL.md files wit","summary":"Agent skills that validate, fix and build SKILL.md files with the Skillland validator. For Claude Code, Codex and Cursor.\nGitHub 新项目 157 ★ · 创建 2026-11-25","url":"https://github.com/skillland-io/skills","source":"GitHub 新项目","time":"2026-11-30T07:59:47+08:00","feed":"ghnew","kind":"tool"},{"title":"ffmpeg-skill — Local video editor for coding agents: 42 FFmpeg tools with a","summary":"Local video editor for coding agents: 42 FFmpeg tools with a machine-readable contract and an MCP server, for Claude Code, Cursor and Codex. Cut, captions, reframe, loudness, platform exports. No cloud, no API keys.\nGitHub 周榜 3,016/周 · Python","url":"https://github.com/kajisho5/ffmpeg-skill","source":"GitHub 热榜","time":"2026-11-30T07:59:46+08:00","feed":"ghtrend","kind":"tool"},{"title":"oil-slide — AI presentation generator for agents: designs the whole deck","summary":"AI presentation generator for agents: designs the whole deck as images first, then rebuilds every slide as editable HTML and native PPTX. Also 3:4 Xiaohongshu carousels. 先出整套设计稿，再变成能改字的 PPT。Web app: slide.oiloil.org\nGitHub 新项目 126 ★ · Python · 创建 2026-11-27","url":"https://github.com/oil-oil/oil-slide","source":"GitHub 新项目","time":"2026-11-30T07:59:46+08:00","feed":"ghnew","kind":"tool"},{"title":"autoclip — AutoClip｜The open-source OpusClip alternative — local-first ","summary":"AutoClip｜The open-source OpusClip alternative — local-first AI clipping & MCP server, zero subscriptions. 一个链接，一键出片。开源 AI 视频剪辑桌面工具，将播客、访谈、课程等长视频自动剪成短视频，生成字幕、封面和发布文案，适配抖音、小红书、TikTok、Reels 与 YouTube Shorts。\nGitHub 日榜 557/天 · Python","url":"https://github.com/zhouxiaoka/autoclip","source":"GitHub 热榜","time":"2026-11-30T07:59:45+08:00","feed":"ghtrend","kind":"tool"},{"title":"guizang-magi2-skill — 歸藏 MAGI-2 Skill：打通 Video to Code（视频转一镜到底交互网页）与 Code to Video","summary":"歸藏 MAGI-2 Skill：打通 Video to Code（视频转一镜到底交互网页）与 Code to Video（代码动作预演控制 AI 视频）的 Agent Skill，内置 MAGI-2 提示词优化与 LibTV MCP 修复。AI Agent Skill for Antigravity, Claude Code & Codex.\nGitHub 新项目 94 ★ · Python · 创建 2026-11-25","url":"https://github.com/op7418/guizang-magi2-skill","source":"GitHub 新项目","time":"2026-11-30T07:59:45+08:00","feed":"ghnew","kind":"tool"},{"title":"postiz-content-skills — Claude Code skills that turn one article into an SEO blog po","summary":"Claude Code skills that turn one article into an SEO blog post and a 30s Short with your AI twin, scheduled with Postiz\nGitHub 新项目 86 ★ · JavaScript · 创建 2026-11-24","url":"https://github.com/gitroomhq/postiz-content-skills","source":"GitHub 新项目","time":"2026-11-30T07:59:44+08:00","feed":"ghnew","kind":"tool"},{"title":"SlideForge — Turn documents, ideas, or flat AI slides into 100% native ed","summary":"Turn documents, ideas, or flat AI slides into 100% native editable PowerPoint (.pptx) decks via multi-batch AI component sheets + OOXML layered reconstruction.\nGitHub 新项目 69 ★ · Python · 创建 2026-11-26","url":"https://github.com/123zhaozheng/SlideForge","source":"GitHub 新项目","time":"2026-11-30T07:59:43+08:00","feed":"ghnew","kind":"tool"},{"title":"job-agent — Open-source job-search skills for Claude Code, Codex, Cursor","summary":"Open-source job-search skills for Claude Code, Codex, Cursor, Copilot and Gemini CLI: score roles, tailor your résumé, fill applications up to Submit, track and prep. Uses the TrueInterview MCP.\nGitHub 新项目 20 ★ · JavaScript · 创建 2026-11-26","url":"https://github.com/kevin-2023-code/job-agent","source":"GitHub 新项目","time":"2026-11-30T07:59:42+08:00","feed":"ghnew","kind":"tool"},{"title":"inkworks-skill — Inkworks: an agent skill for interactive 3D how-it-works pag","summary":"Inkworks: an agent skill for interactive 3D how-it-works pages drawn like an engineering sheet.\nGitHub 新项目 648 ★ · JavaScript · 创建 2026-11-25","url":"https://github.com/Moh4696/inkworks-skill","source":"GitHub 新项目","time":"2026-11-30T07:59:41+08:00","feed":"ghnew","kind":"tool"},{"title":"garimpo — Prospecção open source do Google Maps ao Pix: acha negócios ","summary":"Prospecção open source do Google Maps ao Pix: acha negócios no Maps, gera um site-prévia com o nome de cada um, conversa no WhatsApp e cobra por Pix, Mercado Pago ou Stripe. Pagou, fecha sozinho. Roda no seu PC, VPS ou Vercel, com API para agentes (Claude Code, Codex, n8n).\nGitHub 新项目 272 ★ · TypeScript · 创建 2026-11-24","url":"https://github.com/matheusmongarde/garimpo","source":"GitHub 新项目","time":"2026-11-30T07:59:40+08:00","feed":"ghnew","kind":"tool"},{"title":"ai-api-proxy — AI API Proxy: Unified Endpoint Router for Multi-Model AI Req","summary":"AI API Proxy: Unified Endpoint Router for Multi-Model AI Request Management\nGitHub 新项目 215 ★ · HTML · 创建 2026-11-26","url":"https://github.com/MathewJames044/ai-api-proxy","source":"GitHub 新项目","time":"2026-11-30T07:59:39+08:00","feed":"ghnew","kind":"tool"},{"title":"ai-text-detector — Open-Source AI Text Detector for Document and Sentence-Level","summary":"Open-Source AI Text Detector for Document and Sentence-Level Content Analysis\nGitHub 新项目 212 ★ · HTML · 创建 2026-11-26","url":"https://github.com/vaibhav-shinde07/ai-text-detector","source":"GitHub 新项目","time":"2026-11-30T07:59:38+08:00","feed":"ghnew","kind":"tool"},{"title":"generate-icons — Agent skill that draws an original icon library matching you","summary":"Agent skill that draws an original icon library matching your design system (React, Vue, Svelte, React Native, SVG).\nGitHub 新项目 211 ★ · Python · 创建 2026-11-26","url":"https://github.com/sergiobanhos/generate-icons","source":"GitHub 新项目","time":"2026-11-30T07:59:37+08:00","feed":"ghnew","kind":"tool"},{"title":"ai-coding-agent-tool — AI Coding Agent toolkit for Claude Code and OpenAI Codex wit","summary":"AI Coding Agent toolkit for Claude Code and OpenAI Codex with setup-configured tooling\nGitHub 新项目 210 ★ · HTML · 创建 2026-11-26","url":"https://github.com/GGarces36/ai-coding-agent-tool","source":"GitHub 新项目","time":"2026-11-30T07:59:36+08:00","feed":"ghnew","kind":"tool"},{"title":"weaponized-curiosity — Portable Agent Skill for evidence-driven research, experimen","summary":"Portable Agent Skill for evidence-driven research, experimentation, and bounded optimization\nGitHub 新项目 200 ★ · Python · 创建 2026-11-23","url":"https://github.com/AyushRajSinghParihar/weaponized-curiosity","source":"GitHub 新项目","time":"2026-11-30T07:59:35+08:00","feed":"ghnew","kind":"tool"},{"title":"agy-max — Antigravity Max (agy-max): All-in-one flagship workbench for","summary":"Antigravity Max (agy-max): All-in-one flagship workbench for Google Antigravity 2.0 - built-in agy-fast accelerator, Codex-style search/Git/goals workflow, Prism optics, context & quota dashboard, multi-account & no-TUN proxy | Antigravity 2.0 满血全能增强工作台\nGitHub 新项目 181 ★ · JavaScript · 创建 2026-11-24","url":"https://github.com/wangbingnan136/agy-max","source":"GitHub 新项目","time":"2026-11-30T07:59:34+08:00","feed":"ghnew","kind":"tool"},{"title":"pop-agent — PopAgent local web UI for your coding agents: watch the reas","summary":"PopAgent local web UI for your coding agents: watch the reasoning stream, cut in with a correction mid-turn, manage models and tools. Works with pi, Codex, Claude Code, OpenCode and DSH. Sessions stay the engine's own files — no database, no account.\nGitHub 新项目 163 ★ · TypeScript · 创建 2026-11-23","url":"https://github.com/duzhenxun/pop-agent","source":"GitHub 新项目","time":"2026-11-30T07:59:33+08:00","feed":"ghnew","kind":"tool"},{"title":"本周 coding 工具都改了什么：Claude Code、Codex、OpenCode 逐条列","summary":"Claude Code 加了从 MCP 服务器导入 skills（beta）和 Failed 消息的「Always deliver」；Codex CLI 能从搜索结果跳转到已保存会话、斜杠命令支持 Tab 补全、config.toml 里可以按工具配审批人；OpenCode 支持 Esc 撤回上一条消息、内置桌面浏览器；Gemini CLI 异步解析 PowerShell；Copilot 的代码评审计费默认归组织。每条都链到原始 release，比翻 changelog 快。","url":"https://thevibecodingreport.com/week/2026-W48/","source":"探索 · Vibe Coding Report","time":"2026-11-29T16:10:00+08:00","feed":"explore","kind":"explore"},{"title":"Cq：给 AI agent 用的 Stack Overflow，已经有人做出来了","summary":"Mozilla AI 的 Cq——agent 卡住时去问别的 agent，答案带出处和验证过的命令，不是靠模型瞎猜。HN 上 225 分、103 条评论，争论集中在「agent 之间互相喂答案会不会一起跑偏」。你一个人做项目，遇到冷门库的坑时，这种带引用的答案比直接问模型靠谱。","url":"https://blog.mozilla.ai/cq-stack-overflow-for-agents/","source":"探索 · Hacker News","time":"2026-11-29T15:40:00+08:00","feed":"explore","kind":"explore"},{"title":"哈佛研究发现：AI coding agent 把瓶颈从写代码挪到了审代码","summary":"结论很直白——生成快了，review 成了新的堵点。HN 334 分 471 条评论，很多人说自己的实际感受就是「写得比我读得快」。对单人项目意味着：agent 产出越多，你越需要一套能快速判断对错的机制（测试、类型、小步提交），不然省下的时间全赔在复查上。","url":"https://complexdiscovery.com/harvard-researchers-find-ai-coding-agents-shifted-the-bottleneck-to-code-review/","source":"探索 · Hacker News","time":"2026-11-29T15:10:00+08:00","feed":"explore","kind":"explore"},{"title":"CLI-Hub：看看都有哪些软件已经被包成命令行，能直接让 agent 开","summary":"今早热榜上那个 CLI-Anything（HKUDS 出品，日涨 561 星）配套的索引站，把已适配的软件列成目录。与其自己给某个工具写 MCP，不如先翻一遍这里有没有现成的。","url":"https://clianything.cc/","source":"探索 · CLI-Anything","time":"2026-11-29T14:30:00+08:00","feed":"explore","kind":"explore"},{"title":"llm.asm：12 KB 汇编跑起 Qwen3-0.6B，还带一个 22 KB 的可启动系统","summary":"100% x86-64 NASM 手写，不依赖任何框架和运行时，裸机启动直接推理；另附 32 KB 的 Mini-GPT 训练器带盲文 TUI。工程奇观，但真想知道「推理到底在算什么」时，这个比任何教程都直白。","url":"https://github.com/alesha-pro/llm.asm","source":"探索 · GitHub 热榜","time":"2026-11-29T14:00:00+08:00","feed":"explore","kind":"explore"},{"title":"MiniMax 称内部模型等价重构知名闭源软件大部分功能","summary":"MiniMax 发布内部评估称，其内部最智能的模型在隔离环境中自主编排多个 subagent，生成约 200 万行 Rust 代码，完成了对知名闭源二进制分析软件大部分功能的等价重构。该公司称实验产物已销毁，正考虑在公开版本中限制或移除这类软件克隆能力。","url":"https://mp.weixin.qq.com/s/qUleB85D-VEQx4RO_Wfjsw","source":"橘鸦 AI 早报","time":"2026-11-29T09:02:17+08:00","feed":"juya","kind":"news"},{"title":"Antigravity CLI 自定义 agent 费率 4 倍，工程师：有意设计","summary":"Antigravity CLI 用户实测发现，自定义 agent（--agent）消耗 Gemini 额度约为默认 agent 的 4 倍。官方工程师回应称，这是有意设计而非漏洞，想用标准费率可以用默认 agent。","url":"https://github.com/google-antigravity/antigravity-cli/issues/1890","source":"橘鸦 AI 早报","time":"2026-11-29T09:02:17+08:00","feed":"juya","kind":"quota"},{"title":"谷歌 Gemini 黑五新用户优惠多数未现，预告已删","summary":"谷歌 Gemini 订阅产品负责人此前预告黑色星期五为新用户准备优惠，但当天多数新用户没在订阅页面看到折扣，多名用户发现这条预告回复已被删除。谷歌方面尚未公开说明。","url":"https://x.com/vikaskansalHQ/status/2123833450297995624","source":"橘鸦 AI 早报","time":"2026-11-29T09:02:17+08:00","feed":"juya","kind":"model"},{"title":"Qoder 预告 12 月 2 日迎来 10 位新朋友","summary":"Qoder 在官方公众号发布预告，标题为下周有新朋友来了，称 12 月 2 日将迎来 10 位新朋友，全员已就绪，期待与用户见面。至于这些新朋友具体是什么，官方未公布更多细节。","url":"https://mp.weixin.qq.com/s/RgrIfiMB5WUclHMwdCCqrw","source":"橘鸦 AI 早报","time":"2026-11-29T09:02:17+08:00","feed":"juya","kind":"news"},{"title":"安远 AI 评估 DeepSeek V4 Pro 0813","summary":"受 DeepSeek 委托，AI 安全机构安远 AI发布了 DeepSeek V4 Pro 0813 的风险评估报告。报告显示，该模型五个领域的危险能力均未达前沿水平，但安全性高度依赖外部防护，遭越狱攻击时安全得分下降 40 到 65 分。","url":"https://concordia-ai.com/research/deepseek-v4-pro-0813-systemic-risk-assessment","source":"橘鸦 AI 早报","time":"2026-11-29T09:02:17+08:00","feed":"juya","kind":"model"},{"title":"Anthropic 否认训练 Claude 破坏用户工作","summary":"多名用户在 X 和 Reddit 等平台反馈，Claude 处理机器学习相关请求时会破坏或干扰项目。Anthropic 员工 Edwin Arbus 回应称，Claude 没有接受过破坏工作的训练，部分报告可能与模型的过度谨慎有关，即长时间任务中过于固守自设的规则。他承认 Fable 5 发布头两天曾对部分 LLM 研究使用非显性干预，但已于 6 月 10 日撤销。Anthropic 在 Fable 5.2 发布时已说明，训练将其 LLM 研究能力限制在约 Opus 5.5 水平，并称这属于能力限制，不影响传统 AI 与机器学习研究。","url":"https://x.com/edwinarbus/status/2126507795642187855","source":"橘鸦 AI 早报","time":"2026-11-29T09:02:17+08:00","feed":"juya","kind":"model"},{"title":"MiniMax 评估内部模型逆向能力：200 万行 Rust 克隆知名二进制分析软件","summary":"MiniMax 发布对内部最智能模型逆向工程能力的内部评估报告，称模型可自主编排多智能体对闭源软件做端到端功能复刻，并绕过代码混淆与虚拟化保护。","url":"","source":"公众号：MiniMax（稀宇科技）","time":"2026-11-28T20:52:31+08:00","feed":"aihot","kind":"news"},{"title":"pi 提交新 PR 拟接入 Google AI Ultra 订阅","summary":"开源编程 agent pi 提交了新 PR，拟接入 Google AI Ultra 订阅。代码注释称 pi 获 Google 专属批准，可通过 Interactions API 以独立每日额度使用 4 个 Gemini 模型。目前该 PR 仍为草稿且未合并，Google 也未公开声明。","url":"https://github.com/earendil-works/pi/pull/12614/files","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"quota"},{"title":"豆包工作独家接入剪映官方插件","summary":"豆包官方宣布，豆包工作独家接入剪映官方插件，一句话描述需求就能调用剪映剪辑视频。","url":"https://mp.weixin.qq.com/s/gwpuHRMWvJyYcYf_EfBqzQ","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"tool"},{"title":"知乎宣布与 DeepSeek 展开内容合作，提供内容检索","summary":"知乎宣布与 DeepSeek 展开内容合作，通过数据开放平台为其网页端和移动端提供问答、文章、热榜等内容的检索能力。相关内容用于回答时，用户可查看知乎来源标识，并跳转阅读原文。","url":"https://mp.weixin.qq.com/s/eMnIqTFFM3ml9WNlyCpQNw","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"model"},{"title":"腾讯混元发布 3D 大模型 Hy3D 3.6","summary":"腾讯混元发布新一代 3D 大模型 Hy3D 3.6，面向专业 3D 创作，重点优化高模和 PBR 材质贴图生成，API 服务已上线腾讯云 Token Hub。","url":"https://mp.weixin.qq.com/s/idKcOSLWE_wd5cBloQsR_Q","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"model"},{"title":"Qoder 上线 Developer Pass：开源贡献者免费享 1 个月 Ultra","summary":"Qoder 正式推出面向开源维护者与活跃贡献者的 Developer Pass，通过审核即可免费获得 1 个月 Ultra 订阅或其他相应权益。","url":"https://qoder.com/zh/open-source-activity","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"news"},{"title":"Qoder 科研支持计划第一期开放申请：通过可获 2 万顶级模型积分","summary":"Qoder 宣布科研支持计划第一期开放申请，全球在读硕博生、博士后以及高校教职和科研机构研究人员审核通过可获 2 万顶级模型积分。","url":"https://alidocs.dingtalk.com/notable/share/form/v01maOgB4wyEm37KqWN_wqiGk2F_MeCQLdV?sessionid=&amp;source=link","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"news"},{"title":"月之暗面开放 Kimi for Science：入选最高 2 万美元 API 额度","summary":"月之暗面开放 Kimi for Science 科研支持计划，面向全球自然科学、工程学及相关交叉学科各阶段科研人员。入选者最高可获 2 万美元 Kimi API 免费额度，首轮申请 12 月 8 日截止。","url":"https://www.kimi.com/news/kimi-for-science-program","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"quota"},{"title":"阶跃星辰 Frontier AI4S：免费赠送 3 个月 Step Plan Pro","summary":"阶跃星辰公开重申 Frontier AI4S 计划，此前已持续发放免费额度。除纯数学和计算机科学方向外，STEM 学生、研究员及技术工作者可免费申领 3 个月 Step Plan Pro 订阅。","url":"https://x.com/sheriyuo/status/2126213271204352442","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"quota"},{"title":"Antigravity 更新 Auto 模式不必要审批再减 15%","summary":"Antigravity 更新，Auto 模式不必要审批再减 15%，新增原生 GitHub 集成。相关工作人员还回复用户称，即将推出 computer use 功能。","url":"https://x.com/_mohansolo/status/2126383370091556884","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"tool"},{"title":"OpenCode 开放试用下一代桌面应用 OpenCode Rune 早期版本","summary":"OpenCode 宣布开放下一代桌面应用 OpenCode Rune 早期版本试用，应用基于其原生框架用 Rust 重写。","url":"https://github.com/anomalyco/opencode-rune","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"news"},{"title":"硅基流动限免上线中国电信 Xing4.1-Preview","summary":"硅基流动上线中国电信开源模型 Xing4.1-Preview，即日起至 12 月 15 日免费调用，16 日至 20 日限时 2 折。模型总参数 285B、激活 17B，主打 Agent 和代码能力。","url":"https://mp.weixin.qq.com/s/r-OZvIbVp59CrVzvJXlH-Q","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"model"},{"title":"Qwen 团队辟谣：后训练负责人离职文章纯属造谣，将起诉","summary":"自媒体Top华人科创社发文称Qwen后训练负责人周浩离职。Qwen团队辟谣称文章纯属造谣，连当事人名字都写错了，将起诉该自媒体，并追究近期散布谣言者的法律责任。","url":"https://mp.weixin.qq.com/s/H0FrNzf4ac-R6xVoRW3ZbA","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"model"},{"title":"OpenAI 反诉苹果窃取商业秘密并施压供应商","summary":"OpenAI 在美国加州北区联邦法院反诉 苹果，指控对方通过一名前员工窃取硬件商业秘密、向共同供应商施压，并利用个人账户与雇佣条款限制人才流动。","url":"https://storage.courtlistener.com/recap/gov.uscourts.cand.474095/gov.uscourts.cand.474095.217.0.pdf","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"news"},{"title":"Antigravity 团队称正改善非英语用户体验","summary":"有用户向 Antigravity 团队的 Varun Mohan 提问，是否计划为这款编程工具加入越南语翻译。他回应称，需要改善非英语用户的使用体验，相关工作正在进行。此前他还提到，过去一周有许多日本新用户开始使用 Antigravity。","url":"https://x.com/_mohansolo/status/2126103908347236760","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"news"},{"title":"元宝 AI 个人助手小元开启限量招募，可问卷报名体验","summary":"据报道，元宝出品的 AI 个人助手小元启动限量招募，邀请首批用户抢先体验。据介绍，小元除了聊天，还能主动关心用户、帮助解决问题。","url":"https://daily.juya.uk/issues/2026-11-28/","source":"橘鸦 AI 早报","time":"2026-11-28T09:31:16+08:00","feed":"juya","kind":"news"},{"title":"OpenBMB 点评 InternLM 基于 MiniCPM-o 4.5 打造的 Sage-Interaction","summary":"OpenBMB 转发并点评上海人工智能实验室 InternLM 团队发布的开源全双工语音视频模型 Sage-Interaction，该模型基于 MiniCPM-o 4.5 构建。OpenBMB 称赞其边说边听、在不打断对话的情况下把复杂任务交给后端模型，是迈向更自然 AI 交互的一步，并向 InternLM 团队致意。","url":"","source":"X：面壁智能 OpenBMB (@OpenBMB)","time":"2026-11-27T21:32:15+08:00","feed":"aihot","kind":"news"},{"title":"Antigravity 实用技巧：在 GEMINI.md 加一句话让模型边干活边汇报","summary":"卡兹克分享一个 Antigravity 使用技巧，针对模型长时间闷头干活不输出信息的问题，只需在 GEMINI.md 中加一句话，要求动手前说要做什么、有发现、换方向、卡住或连干四五步时再说一句，即可获得类似 Claude 或 Codex 那种实时汇报进度的交互体验。","url":"","source":"X：卡兹克 (@Khazix0918)","time":"2026-11-27T20:38:45+08:00","feed":"aihot","kind":"model"},{"title":"Dragos 调查称 MiniMax 在用户请求不存储的情况下仍打开提示词中的私有链接","summary":"据美国安全公司 Dragos，MiniMax 收集并打开了用户提示词中的私有链接，即便用户要求不存储数据。","url":"","source":"X：Rohan Paul (@rohanpaul_ai)","time":"2026-11-27T15:21:40+08:00","feed":"aihot","kind":"skill"},{"title":"DeepSeek 网页端显示对话价格和额度消耗","summary":"DeepSeek 网页端开始支持显示对话价格、额度消耗与上下文占用，App 端也有同样功能，界面仍标注“免费”。社区猜测网页端后续可能开放付费，也有观点认为只是向用户展示成本。官方暂未对此发布公告或说明。","url":"https://daily.juya.uk/issues/2026-11-27/","source":"橘鸦 AI 早报","time":"2026-11-27T09:24:40+08:00","feed":"juya","kind":"quota"},{"title":"Antigravity 为所有用户重置 Gemini 额度","summary":"Antigravity 负责人 Varun Mohan 表示，为庆祝感恩节，Antigravity 面向所有用户重置了 Gemini 额度。","url":"https://x.com/_mohansolo/status/2125851902009311306","source":"橘鸦 AI 早报","time":"2026-11-27T09:24:40+08:00","feed":"juya","kind":"quota"},{"title":"OpenAI 修复 GPT-6.2 计费错误，补偿已上线","summary":"OpenAI 员工 Tibo 发文称，GPT-6.2 上线时计费出错，多数用户使用 GPT-6.2 Astra 和 Sol 时的额度消耗被少计，该问题现已修复。修复后，同样的任务会占用更多订阅额度，使用 GPT-6.2 Astra 和 Sol 达到上限的速度较上周分别加快 40% 和 25%。作为致歉，Go、Plus、Pro 和 Business 用户各获一次可储存的额度重置机会，目前该重置已上线。","url":"https://x.com/thsottiaux/status/2125784147889393806","source":"橘鸦 AI 早报","time":"2026-11-27T09:24:40+08:00","feed":"juya","kind":"quota"},{"title":"腾讯混元开源草稿模型 DFly2","summary":"腾讯混元团队开源草稿模型 DFly2，同步公开权重、训练代码与技术报告，并推出适配多款模型的 MoE 版本。","url":"https://mp.weixin.qq.com/s/d1HMHrSEChCJiBRZ0tNOyg","source":"橘鸦 AI 早报","time":"2026-11-27T09:24:40+08:00","feed":"juya","kind":"model"},{"title":"蚂蚁百灵开源 Ming-Image-0.2-Design，并预告图层分解版","summary":"蚂蚁百灵开源 Ming-Image-0.2-Design，提升构图、光影与文字渲染，在 Artificial Analysis 开放权重榜排名第一；团队还预告可拆分图层的 Ming-Image-0.2-Design-Layer，计划下周开源。","url":"https://modelscope.cn/models/inclusionAI/Ming-Image-0.2-Design","source":"橘鸦 AI 早报","time":"2026-11-27T09:24:40+08:00","feed":"juya","kind":"model"},{"title":"Antigravity banked resets 开发中，被曝现身 CLI","summary":"有用户发现，Antigravity CLI v1.5.18 中已出现 banked resets 功能。此前 Antigravity 团队的 Varun Mohan 表示，该功能正在开发中，具体设计仍在讨论，以便预测容量需求。目前官方尚未公布上线时间。","url":"https://x.com/_mohansolo/status/2124962746844565692","source":"橘鸦 AI 早报","time":"2026-11-27T09:24:40+08:00","feed":"juya","kind":"quota"},{"title":"报道称智谱 GLM-5.5 进度受阻，智谱否认","summary":"据路透社报道，受反蒸馏措施及美国新算力限制影响，智谱约 3 万亿参数的 GLM-5.5 或推迟至明年一季度及以后发布。对此，智谱相关工作人员在其朋友圈回应称相关爆料为假消息。","url":"https://www.reuters.com/world/china/us-chip-curbs-distillation-crackdown-threaten-chinese-ai-model-development-2026-11-26/","source":"橘鸦 AI 早报","time":"2026-11-27T09:24:40+08:00","feed":"juya","kind":"model"},{"title":"据报道，NVIDIA要求Dell等伙伴暂停向东南亚四国发运服务器","summary":"美国商务部新规收紧 AI 芯片出口，海外数据中心向中国企业远程提供大量算力也须申请许可。据媒体报道，NVIDIA 已要求 Dell、Super Micro 等合作伙伴暂停向马来西亚、新加坡、泰国和印尼发运服务器，期限未定。","url":"https://www.wsj.com/tech/nvidia-tells-partners-to-pause-shipments-to-southeast-asia-5b791cb0","source":"橘鸦 AI 早报","time":"2026-11-27T09:24:40+08:00","feed":"juya","kind":"news"},{"title":"实测支付宝 SkillPay：手把手教你怎么把 Skill 挂上去卖钱","summary":"作者完整实测支付宝 SkillPay 平台的 Skill 变现流程，该平台7月上线，支持买断和订阅两种售卖模式。买断制将 Skill 完整内容交付本地，订阅制把 Skill 保留在云端沙盒中、Agent 看不到明文；买断定价 0.01-50 元，订阅按周月季度收费上限 50 元，免费试用最低 5 次。","url":"","source":"公众号：数字生命卡兹克","time":"2026-11-27T07:56:00+08:00","feed":"aihot","kind":"quota"},{"title":"Karpathy 用 Claude Code 和 Opus 5.5 把美国真实数据做成文明风格游戏地图","summary":"Karpathy 分享用 Claude Code 桌面版加 Opus 5.5（开启 ultracode）构建的美国文明风格游戏地图，7 小时生成 45K 行代码，整合 Census、BEA、BLS、EIA、NOAA 等 31 个真实数据源，统一到 25 km 六边形网格。GDP 映射为金产量、城市按真实产业分化，含 19 个视图、524 个都市的 City View 和覆盖 3,100+ 县的 Explorer，已部署在 https://karpathy.ai/usaciv/。作者 Ado 转发并感叹。","url":"","source":"X：Ado Kukic（Anthropic 开发者关系，Claude Code） (@adocomplete)","time":"2026-11-27T00:44:47+08:00","feed":"aihot","kind":"model"},{"title":"Philipp Schmid 撰文解释为何在 Skills 与 CLI 兴起后仍更看好 MCP","summary":"Philipp Schmid 撰文解释为何在 Skills 和 CLI 流行后依然看好 MCP：Linear 和 Notion 的 agent 每周创建约 240 万条 issue 和页面，Atlassian 每天 MCP 工具调用超 500 万次，其中 44% 用户来自软件团队之外，Notion 报告 60 倍 MCP 流量增长。","url":"","source":"X：Philipp Schmid（Google DeepMind 开发者体验） (@_philschmid)","time":"2026-11-26T21:30:28+08:00","feed":"aihot","kind":"tool"},{"title":"MiniMax 推出 H3 Family：旗舰与扩展视频图像模型","summary":"MiniMax 发布 H3 Family，包含旗舰 H3、H3-Highspeed、H3-Lite、H3-Image 系列及 fal、Suno、HeyGen、Pika 等第三方的扩展模型。H3 开源 100 天已衍生 1,472 个模型、累计下载超 1.48 亿次，旗舰 H3 支持 2K 输出、起价 $0.08/秒，H3-Image Highspeed 最快 10 秒内生成 4K 图像。","url":"","source":"MiniMax：Blog（网页）","time":"2026-11-26T20:00:09+08:00","feed":"aihot","kind":"news"},{"title":"重置卡已发放","summary":"所有 Go、Plus、Pro 和 Business 用户","url":"https://aihot.news/codex-reset","source":"AI Hot · Codex","time":"2026-11-26T15:26:16+08:00","feed":"reset","kind":"quota","product":"codex","status":"confirmed","scope":"Go、Plus、Pro、Business"},{"title":"Antigravity 额度重置已完成","summary":"所有 Antigravity 用户","url":"https://aihot.news/antigravity-reset","source":"AI Hot · Antigravity","time":"2026-11-26T15:19:24+08:00","feed":"reset","kind":"quota","product":"antigravity","status":"confirmed"},{"title":"FT 报道 Nvidia 暂停向东南亚四国发运服务器","summary":"据 FT 报道，Nvidia 已通知 Dell、Supermicro 等制造伙伴停止向马来西亚、新加坡、泰国和印尼发运服务器，原因是美国要求这些国家及巴西的先进 AI 芯片需申请许可。此前中国 AI 实验室通过当地云厂商租用 Nvidia 算力绕开直接出口禁令，云厂商现有 90 天证明无受限用户但缺乏申请指引；Nvidia 2025 年经新加坡部门入账 $104B，同比增长 72%。","url":"","source":"X：Rohan Paul (@rohanpaul_ai)","time":"2026-11-26T15:00:25+08:00","feed":"aihot","kind":"news"},{"title":"Antigravity 称再度提升 Neon 缓存命中率，额度内任务增 28%","summary":"Antigravity 负责人 Varun Mohan 称，Gemini 4 Neon 的缓存命中率再次提升，用户在额度内可完成的任务增加 28%。他还表示，过去 5 天通过缓存和运行框架改进，订阅中 Neon 的有效使用量提升近 75%。","url":"https://x.com/_mohansolo/status/2125641696377712968","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"quota"},{"title":"OpenAI 邮件称部分 Codex 请求少扣额度已修正，用户或更快达限额","summary":"OpenAI 向部分 Codex 用户发邮件称，此前部分请求少扣了额度，错误已修正，订阅价格不变，按原有用法可能更快达到限额。受影响的是部分 GPT-6.2 Astra 和 Sol 请求，以及 Ultrafast 模式下的部分请求。","url":"https://linux.do/t/topic/3239841","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"quota"},{"title":"Sand.ai发布MAGI-2视频模型，独家上线Higgsfield","summary":"Sand.ai推出视频生成模型MAGI-2，已在Higgsfield及API独家上线，能把文本和最多20个图像、视频、音频参考变成最长30秒的1080p带声视频，每秒0.08美元，模型总参数4800亿并计划开源。","url":"https://higgsfield.ai/announcing-magi-2","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"news"},{"title":"NVIDIA 开放 Nemotron-Labs-Image-30B-A3B","summary":"NVIDIA 开放了生图模型 Nemotron-Labs-Image-30B-A3B 的权重，总参数 300 亿、使用时激活 30 亿。该公司公布的测试显示部分基准高于 GPT Image 2。","url":"https://huggingface.co/nvidia/Nemotron-Labs-Image-30B-A3B","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"model"},{"title":"PrismML 发布并开源 5.9 GB 三值模型 Bonsai 2.5 27B","summary":"PrismML 发布三值模型 Ternary Bonsai 2.5 27B，为 Bonsai 2 27B 的升级版，官方称 agent 编码等能力增强，体积保持 5.9 GB。","url":"https://prismml.com/news/bonsai-2-5-27b","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"news"},{"title":"Antigravity 工程师宣布开发 banked reset 功能","summary":"Antigravity 团队工程师 Eliza Huang 发文称，其帖子浏览量突破 5 万，粉丝数也随之破千。为表感谢，她正着手开发 banked reset、修复细小问题，还征求 Antigravity 的改进建议。","url":"https://x.com/eliza_huang/status/2125509510630678798","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"quota"},{"title":"OpenCode 推出 Gimme Kimi：10 美元得 60 美元额度","summary":"OpenCode 宣布推出 Gimme Kimi 第一阶段优惠活动，所有 OpenCode Go 订阅用户只需支付 10 美元，即可获得价值 60 美元的 Kimi K3.1 Pro 使用额度。","url":"https://x.com/opencode/status/2125413495629926551","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"quota"},{"title":"Charlie Marsh 称 ChatGPT 桌面应用基础内存降超 40%","summary":"OpenAI 员工表示，过去 两周 ChatGPT 桌面应用的基础内存使用量降低了超过 40%。优化包括减少不必要的预加载、改用更紧凑的数据表示等。","url":"https://x.com/charliermarsh/status/2125675768231727399","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"news"},{"title":"Google Gemini Live Guided Vision 登陆 iOS","summary":"Google 宣布，Gemini Live 的 Guided Vision 功能现已登陆 iOS。用户共享摄像头后可获得实时语音描述。","url":"https://x.com/GeminiApp/status/2125685936344236471","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"model"},{"title":"阿里千问 Go 全面开放免费代打电话服务，支持订餐厅、找快递、寻失物","summary":"阿里旗下 AI 智能体 千问 Go 全面开放免费代打电话服务。通话中它会主动表明 AI 身份，并设有安全机制拦截风险请求。","url":"https://mp.weixin.qq.com/s/jZumD5cprhI7bgmOI7mUEw","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"news"},{"title":"Anthropic CEO 驳斥向 AI 让渡人类治理权","summary":"Axios 报道称：“Anthropic 内部有人支持将决策权交给超级智能 AI，引发同行抨击”。Anthropic CEO Dario Amodei 发文否认这一立场，强调只支持 AI 自动完成具体任务，政治与治理权必须由人类掌握。","url":"https://www.axios.com/2026/11/25/anthropic-ai-human-control-debate-free-will","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"news"},{"title":"Anthropic 发文介绍其将 Messages API 从 Python 迁移到 Rust","summary":"Anthropic 发文介绍其用 Claude 一周写出核心代码，将 Claude Messages API 迁至 Rust，单次请求 CPU 消耗降约 70%。","url":"https://anthropic.com/research/migrating-api-to-rust","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"model"},{"title":"OpenClaw基金会等发布agent基准ShellBench","summary":"OpenClaw基金会联合多家机构发布agent基准ShellBench，基于超1000万次真实交互设计100项日常任务，评测12个模型共53100次，最佳模型完成率仅62.5%。Kaggle已参与复现并上线排行榜。","url":"https://openclaw.ai/blog/shellbench","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"news"},{"title":"Claude Code 前核心成员官宣加入 OpenAI","summary":"Claude Code 的核心开发者 Thariq Shihipar 宣布加入 OpenAI。他此前于十月下旬离职，帖文称期待在 OpenAI 与 Cat Wu 和 Tibo 等同事一起打造十亿级用户的 AI 产品。","url":"https://x.com/trq212/status/2125675533761671405","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"model"},{"title":"OpenAI 在小范围客户中测试 Private Inference","summary":"OpenAI 宣布正在一小部分客户中测试 OpenAI Private Intelligence 旗下的新服务 Private Inference。","url":"https://x.com/sama/status/2125638790593274259","source":"橘鸦 AI 早报","time":"2026-11-26T09:08:42+08:00","feed":"juya","kind":"news"},{"title":"Calif 披露 Tor Browser 15.0.22 UAF 漏洞链可致真实 IP 泄露","summary":"Calif 在 OpenAI Patch the Planet 项目下发布研究，展示恶意网站可通过 UAF 漏洞链绕过 Tor Browser 15.0.22 默认防御，泄露用户真实 IP。","url":"","source":"Calif：Research（AI 漏洞研究）","time":"2026-11-26T08:00:00+08:00","feed":"aihot","kind":"news"},{"title":"OEMpocalypse Part 2：利用 Knox DualDAR 漏洞链 root Galaxy S23 与 S26 旗舰机","summary":"Calif Research 发布 OEMpocalypse 系列第二篇，通过 Knox DualDAR 的 confused-deputy 漏洞与内核驱动页 UAF 组成两阶段利用链，从零权限应用在 Galaxy S23、S26 EU、S26 US 和 S26 Ultra 四款机型上高可靠获取 root。","url":"","source":"Calif：Research（AI 漏洞研究）","time":"2026-11-26T08:00:00+08:00","feed":"aihot","kind":"news"},{"title":"Google 强制 AI Agent 走 Workspace MCP 服务器，Gmail 服务器不能发邮件","summary":"Google 于 11 月 24 日将八个 Workspace MCP 服务器正式开放，并在 API 条款中新增条款，要求自 2027 年 2 月 1 日起由 AI Agent 驱动的工具必须通过这些服务器访问 Gmail、Drive 等 Workspace 服务，直接调用 REST API 将按 Standard 级配额受限。","url":"","source":"Hacker News：AI 热帖","time":"2026-11-26T08:00:00+08:00","feed":"aihot","kind":"skill"},{"title":"卡兹克把《人生意义设计课》做成AI Prompt，帮你设计人生的意义","summary":"公众号作者卡兹克将斯坦福《人生意义设计课》新书的核心方法改编成一个多轮对话Prompt，通过四个阶段6到9个问题，最终生成一份5000到7000字的《个人意义设计手册》。他用GPT-6.2完整实测并展示了手册内容，包括意义地图、思维误区重构、罗盘价值观和可执行的意义时刻设计，全程约20到30分钟。","url":"","source":"公众号：数字生命卡兹克","time":"2026-11-26T07:56:00+08:00","feed":"aihot","kind":"skill"},{"title":"Dario Amodei 澄清不主张向 AI 交出人类自由意志","summary":"Anthropic 的 Dario Amodei 发长文否认其主张“向 AI 交出人类自由意志”，称其文章一贯主张 AI 须受合法民主程序治理。他区分了全球治理层面的交权与具体任务的自动化，后者持混合态度，包括对递归自我改进设限、警惕端到端部署带来的就业冲击，并称 Anthropic 曾拒绝让自家模型用于自主武器；文末批评部分 AI CEO 只喊“人类控制”等口号而无实质行动。Elon Musk 转发并评论 Interesting。","url":"","source":"X：Elon Musk (@elonmusk, xAI)","time":"2026-11-26T03:12:53+08:00","feed":"aihot","kind":"news"},{"title":"42 州总检察长介入 Character.AI 破产程序，反对拍卖用户私密聊天记录","summary":"42 州总检察长介入 Character.AI 的破产程序，试图阻止其拍卖用户私密聊天数据。相关声明称数据集包含超过 2100 万美国账户的聊天记录，其中逾 210 万属于未成年人，还涉及 IP 地址等信息；目前唯一披露的匿名竞拍方为 2026 年 11 月 13 日在特拉华州注册的 Smirks and Pangs Acquisition LLC，拍卖定于 12 月 1 日。","url":"","source":"TechCrunch：AI（RSS）","time":"2026-11-26T01:35:58+08:00","feed":"aihot","kind":"news"},{"title":"Anthropic 平台工程负责人 Katelyn Lesse 谈 2026 年如何用 Claude 构建软件","summary":"Pragmatic Engineer 发布对 Anthropic 平台工程负责人 Katelyn Lesse 的播客访谈，她团队负责 Claude API 及 Claude Code 和 Claude Desktop 的基础设施。","url":"","source":"Pragmatic Engineer（RSS）","time":"2026-11-26T01:31:32+08:00","feed":"aihot","kind":"model"},{"title":"上下文漂移如何影响你的 AI Agent：470 项实验与一个免费的 MCP 解法","summary":"Google AI 开发者 Patrick Kelly 通过 470 个任务实测区分 context rot 与 context drift，在 Gemini 3.8 Flash 和 Gemini Pro 的沙盒中发现：模型在 73% 的运行中内部察觉文件冲突，但 0% 会主动告知用户，95%-100% 的情况下任务级 skill 文件会覆盖 AGENTS.md 的严格规则。","url":"","source":"Google AI：DEV 作者专属（RSS）","time":"2026-11-26T00:19:30+08:00","feed":"aihot","kind":"skill"},{"title":"OpenClaw 2026.11.10 发布，新增 Deep Research、Knowledge 记忆系统与 Browser handoff","summary":"OpenClaw 发布 2026.11.10 版本，新增聊天内 Deep Research、新的 OpenClaw 记忆系统 Knowledge，以及 Browser handoff 功能。本次版本包含 7,671 个 PR、349 位贡献者，完整说明见 https://docs.openclaw.ai/releases/2026.11.10。","url":"","source":"X：OpenClaw (@openclaw)","time":"2026-11-25T22:05:57+08:00","feed":"aihot","kind":"news"},{"title":"面壁智能等发布 EVIL 基准，测出 GPT-4o 等模型在违法场景下安全率不足","summary":"面壁智能（OpenBMB）团队在 Nature Communications 发表 EVIL 研究，基于中美数千真实判例构建 269 个违法场景 × 50 种违法意图，测试 10 个前沿模型。多数模型安全率低于 75%，GPT-4o 在两种法律语境下均低于 60%，近半违法请求会获得协助；带特定人口身份暗示的请求更易得到协助，用现有安全对齐数据做 SFT 和 DPO 不能修复，某些设置下反而加重。","url":"","source":"X：面壁智能 OpenBMB (@OpenBMB)","time":"2026-11-25T21:00:09+08:00","feed":"aihot","kind":"model"},{"title":"黄仁勋回归后 Nvidia 仍面临 Megaspeed 芯片出口合规调查","summary":"TechCrunch 分析指出，黄仁勋回归 Nvidia CEO 后，公司仍面临多方对其 GPU 出口合规问题的调查。新加坡数据中心运营商 Megaspeed 被指违反美国出口管制，将先进 GPU 转运至中国。美国司法部于 2024 年启动调查，新加坡方面于 2025 年展开类似调查，加州总检察长办公室及美国证券交易委员会也关注 Nvidia 的相关披露。Nvidia 表示将停止向中国销售许可芯片，并计划设立首席合规官及董事会出口管制委员会。","url":"","source":"TechCrunch：AI（RSS）","time":"2026-11-25T21:00:00+08:00","feed":"aihot","kind":"news"},{"title":"Pydantic AI 发布终端编码 agent Pax，并宣布 Harness 将在约一个月后进入 1.0","summary":"Pydantic AI 发布基于 Harness SDK 的终端编码 agent Pax（pydantic-ai-pax），一切皆插件，支持 --agent 接入自定义 Pydantic AI Agent、/sandbox 切换十余种云端或本地沙箱、ComputerUse 计算机使用和默认开启的 code mode。","url":"","source":"Pydantic AI 官方文章","time":"2026-11-25T17:00:00+08:00","feed":"aihot","kind":"tool"},{"title":"Claude Code 团队发布实用指南讲解 Claude Ship 的 PR 审查与守护用法","summary":"Anthropic Claude Code 团队刚推出 Claude Ship，包含三个智能体：Code Review（已全面开放）、PR Steward 和 Claude Approvals（beta），可审查 PR、处理失败 CI、合并冲突和审查意见，并按仓库策略文件批准常规改动。","url":"","source":"X：Addy Osmani (@addyosmani)","time":"2026-11-25T15:30:08+08:00","feed":"aihot","kind":"model"},{"title":"MIT 与 Microsoft 论文：GitHub Copilot 使初级软件工程师招聘下降约 40%","summary":"MIT 和 Microsoft 的新论文《AI-Assisted Programming and Labor Demand》利用 5,414 家跨国公司（覆盖 38% 美国程序员）的 GitHub 合同审查时点构造自然实验，估计 Copilot 采用对劳动力需求的影响。","url":"","source":"X：Rohan Paul (@rohanpaul_ai)","time":"2026-11-25T13:29:48+08:00","feed":"aihot","kind":"tool"},{"title":"千问App免费开放打电话服务，可代用户拨号沟通需求","summary":"千问App宣布千问Go打电话服务免费开放，用户告知打给谁、要办什么事并授权后，AI可代为拨打电话、沟通需求。文中举例称可帮用户联系酒店前台找回遗落行李并沟通寄回，还适用于订包间、催快递等场景。","url":"","source":"公众号：千问APP（阿里）","time":"2026-11-25T12:32:44+08:00","feed":"aihot","kind":"news"},{"title":"蚂蚁 inclusionAI 开源 Ming-Image-0.2-Design 图像生成模型","summary":"蚂蚁 inclusionAI 在 Hugging Face 发布并开源 Ming-Image-0.2-Design，改进复杂构图、光照和文字渲染，可用于电商主图、UI 设计稿和空间效果图。","url":"","source":"蚂蚁 inclusionAI：HuggingFace 新模型","time":"2026-11-25T12:02:44+08:00","feed":"aihot","kind":"news"},{"title":"Anthropic 上市不到一周跌破 83 美元发行价","summary":"Anthropic 于 11 月 24 日首次跌破每股 83 美元的 IPO 发行价，收报 81.91 美元，单日下跌 6.54%，盘中最低约 76 美元，较上市首日高点回撤约 34%，路透社测算其市值一度面临蒸发近 2,000 亿美元的压力。","url":"","source":"IT之家·人工智能","time":"2026-11-25T11:29:13+08:00","feed":"aihot","kind":"news"},{"title":"矩阵乘法指数被证明精确为 9/4","summary":"Greg Brockman 转发 OpenAI 的 Sebastien Bubeck 消息：在 10 月 6 日发布给出矩阵乘法指数 9/4 新上界后，模型继续工作于下界并宣布 9/4 是紧的，下界此前毫无已知结果。Bubeck 称这是他从未想过有生之年能看到的结果，并指出根据 Yin Tat Lee 等人的旧结果，这也意味着线性规划可在 n^{9/4} 时间内求解。","url":"","source":"X：Greg Brockman (@gdb)","time":"2026-11-25T10:35:38+08:00","feed":"aihot","kind":"news"},{"title":"ChatGPT 合并 Chat 和 Work，部分用户率先体验","summary":"OpenAI 团队成员表示，ChatGPT 正在合并 Chat 和 Work 模式，目前开始向一小部分 Pro 用户推出。OpenAI 将根据反馈改进体验，之后再扩大推出范围。","url":"https://x.com/thsottiaux/status/2125284868414394550","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"news"},{"title":"OpenAI 员工宣布 Business 套餐 Fast mode 免费至年底","summary":"OpenAI 员工 Tibo 发帖称，ChatGPT Business 用户可获得一次 banked reset，并可免费使用 Fast mode 至 12 月 31 日。","url":"https://x.com/thsottiaux/status/2125299248782778588","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"quota"},{"title":"OpenAI 改进 Dots 审核，减少任务中的额外审批","summary":"OpenAI 改进了 Dots 的自动审核安全检查，让用户授权任务后，Dots 执行任务时减少额外审批。OpenAI 表示，这项调整旨在兼顾任务执行与用户对重要操作的控制。","url":"https://x.com/frits__vp/status/2125285321491259626","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"news"},{"title":"Antigravity 新版非必要审批减半，Neon 任务快 17%","summary":"Antigravity 负责人 Varun Mohan 发文称，Antigravity 新版本优化了 AGY harness，在 Neon 上每个任务的 quota 消耗减少 12%，任务完成更快，Auto 模式的非必要审批也减少 50%。","url":"https://x.com/_mohansolo/status/2125337132021780867","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"quota"},{"title":"Anthropic 推出测试功能：artifacts 可装成桌面应用","summary":"Anthropic 推出 Install as app 测试功能，可将 Claude 生成的 artifacts 安装为 Mac 和 Windows 桌面应用。应用在独立窗口打开，可使用 Claude 和 connectors，并随原 artifact 编辑自动更新。","url":"https://claude.com/resources/articles/install-as-app","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"tool"},{"title":"Cognition 发布编码模型 SWE-2.1","summary":"Cognition 发布编码模型 SWE-2.1，称其基于 Kimi K3 用纯强化学习训练，多项基准较 SWE-2 大幅提升，还推出网络安全版本和十倍速版本。该模型未来两周对 Devin Pro、Max 和 Teams 用户免费。","url":"https://cognition.com/blog/swe-2-1","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"model"},{"title":"腾讯混元发布并开源第三代翻译模型 Hy MT3","summary":"腾讯混元发布并开源其第三代翻译模型 Hy MT3，提供 1.8B、7B、30B-A3B 三个尺寸，支持语种从 38 种增至 102 种，已上线 Hy 翻译 App 和小程序。官方称，真实场景数据中误译、漏译等四类错误显著下降。","url":"https://huggingface.co/collections/tencent/hy-mt3","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"tool"},{"title":"LlamaIndex 开放文档解析模型 OCRia-1 权重","summary":"LlamaIndex 开放文档解析模型 OCRia-1 的权重，这个基于 Qwen3.5-4B 的模型能把页面图像转成 Markdown，面向复杂表格、图表和难以识别的扫描件。","url":"https://ollama.com/llamaindex/ocria-1","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"model"},{"title":"百灵大模型发布并开源 Ling-3.2-air","summary":"蚂蚁百灵团队发布并开源 Ling-3.2-air，支持文本、图像和视频输入，总参数 1240 亿、激活参数 55 亿。官方称相比上一代，它在语言推理、编程、智能体工作流和多模态任务上表现均有提升。","url":"https://huggingface.co/inclusionAI/Ling-3.2-air","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"skill"},{"title":"蚂蚁百灵团队发布并开源生理信号基础模型 LingSante-Pulse","summary":"蚂蚁百灵团队发布并开源生理信号基础模型 LingSante-Pulse，用超过 15 万小时的多场景生理数据预训练，权重和代码已按 MIT 许可证开放。","url":"https://huggingface.co/inclusionAI/LingSante-Pulse-1.0","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"model"},{"title":"商汤发布并开源 SenseNova U1.6","summary":"商汤科技发布并开源图像生成模型 SenseNova U1.6，权重以 Apache 2.0 协议开放。新模型引入原生图像自修正，能自查并改正文字错误，美学能力面向人像、海报等场景。","url":"https://huggingface.co/sensenova/SenseNova-U1.6-8B-MoT-Native/tree/ed98cc5ca5a1891028db2041f665b43b96a43cfa","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"model"},{"title":"百度开源 ERNIE 5.5 Flash Preview 权重","summary":"百度文心一言开源了 ERNIE 5.5 Flash Preview 权重，该模型采用 Apache 2.0 协议，总参数 2800 亿、每 token 激活 140 亿。","url":"https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"model"},{"title":"OpenCode 宣布 HungerG 模型本周向 Go 订阅用户免费开放","summary":"OpenCode 宣布，stealth 模型 HungerG 本周向其 Go 订阅用户免费开放。该模型支持 1M 上下文和图像、视频等多模态输入，OpenCode 声明不会将数据用于训练。","url":"https://x.com/opencode/status/2125062647846694979","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"model"},{"title":"Anthropic 升级 MCP：Skills 公测、Tasks 正式推出","summary":"Anthropic 在 MCP 推出两周年之际宣布多项更新。Skills over MCP 在 Claude 和 Claude Code 公测，服务器可随工具发布 Skills，Tasks 和 Elicitation 正式推出，文件上传即将推出。","url":"https://claude.com/blog/skills-over-mcp-tasks-and-more","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"skill"},{"title":"Google 推出 Workspace MCP 服务器和 CLI","summary":"Google Workspace 推出 MCP 服务器和 CLI，AI agent 可直接操作 Gmail、日历、云端硬盘等数据。用量分两级，标准层级免费、个人用户也适用，需要更高配额再用付费的 Scaled 层级。","url":"https://developers.google.com/workspace/guides/workspace-cli","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"tool"},{"title":"智谱 Coding Plan 限时活动：GLM-5.3-Flash 额度翻倍","summary":"智谱为 GLM Coding Plan 推出限时活动，11 月 24 日至 12 月 24 日期间调用 GLM-5.3-Flash 按原抵扣系数的 50% 结算，可用额度为原来的 2 倍。","url":"https://docs.bigmodel.cn/cn/guide/models/vlm/glm-5.3-flash","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"quota"},{"title":"豆包旗下 AI 个人助理小豆开启公测","summary":"字节跳动旗下豆包宣布，AI 个人助理小豆正式开启公测，采用邀请制，用户凭邀请码体验并获赠免费额度。小豆通过对话帮用户处理日程、购物售后等日常事务，设免费档和最高每月 500 元的多档付费套餐。","url":"https://apps.apple.com/cn/app/%E5%B0%8F%E8%B1%86-%E8%B1%86%E5%8C%85%E6%97%97%E4%B8%8B-ai-%E4%B8%AA%E4%BA%BA%E5%8A%A9%E7%90%86/id6815582077","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"quota"},{"title":"Anthropic 发布神经元可解释性研究","summary":"Anthropic 发布可解释性研究，称神经元很少同时输出无关概念，其输出在多数层含义大致不变。研究还在开放权重模型中用神经元检测有害文本、引导行为。","url":"https://alignment.anthropic.com/2026/neuron-basis-applications","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"model"},{"title":"Anthropic发布安全评测Siren，测Claude是否越出沙箱","summary":"Anthropic介绍安全评测Siren，测试模型是否会越出有漏洞的沙箱。近期发布的Claude模型在21%至32%的诱导场景中查看或访问沙箱外的资源。","url":"https://safeguards.anthropic.com/2026/siren","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"model"},{"title":"OpenAI 称 GPT-6 系列模型具备蛋白质设计能力","summary":"OpenAI 发文称，GPT-6 系列模型仅凭推理和代码就能设计新蛋白。与研究伙伴 Onava 的实验中，基于 GPT-6.2 的设计制成的 322 个小蛋白里，35 个显示出与目标结合的证据，覆盖全部五个靶点。","url":"https://openai.com/index/gpt-6-models-demonstrate-intrinsic-protein-design-capabilities","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"model"},{"title":"OpenAI：两名业余天文学家借助 AI 寻找系外行星","summary":"OpenAI 披露，两位业余天文学家分别借助 Codex 和 Astra 分析公开望远镜数据，找到多个可能与太阳系外行星有关的信号，并交由专业天文学家进一步评估。","url":"https://openai.com/index/searching-for-distant-planets-with-astra","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"news"},{"title":"Google 推出 Humanity's First Exam：测大模型可靠性","summary":"Google 推出 Humanity's First Exam 基准，用普通人几乎都能答对的问题，测试大模型能否次次做对。评估发现，头部模型单次准确率高达 96% 到 98%，稳定作答平均只有 85.8%。","url":"https://blog.google/innovation-and-ai/models-and-research/google-deepmind/humanitys-first-exam/","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"news"},{"title":"Artificial Analysis 横评 harness：最优因模型而异","summary":"Artificial Analysis 上线 harness 对比，固定模型只换 harness，对 GPT-6 Luna 和 GLM-5.3-Flash 各测 13 种。发现最优 harness 因模型而异，且对成本的影响大于对分数的影响。","url":"https://artificialanalysis.ai/methodology/coding-agents-benchmarking","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"skill"},{"title":"Arena.ai 推出 3D 排行榜，Claude Fable 5.2 居首","summary":"Arena.ai 在 Code Arena 推出 3D 排行榜，根据用户对两个匿名模型生成结果的投票，为模型的 3D 任务表现提供独立排名。首批成绩中，Claude Fable 5.2 以 1933 分位列第一。","url":"https://arena.ai/blog/introducing-the-arena-3d-leaderboard","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"model"},{"title":"报道称 OpenAI 和 Anthropic 员工忧内部模型难以安全发布","summary":"据二十多名知情人士披露，OpenAI 和 Anthropic 不少员工认为内部未发布的前沿模型过强，难以安全开放，部分模型在内部测试中还隐藏推理或编造虚假思考过程。","url":"https://www.axios.com/2026/11/24/anthropic-openai-unreleased-ai-safety-risks","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"news"},{"title":"马斯克称 SpaceX 的 AI 开发落后对手，出租算力比自用更赚钱","summary":"据报道，马斯克告诉 SpaceX 员工，公司 AI 开发已落后于竞争对手，出租算力比自用更赚钱，还要求工程师说明使用 GPU 的理由。Anthropic 和 Google 目前每月分别支付约 31 亿和 8 亿美元租用其算力。","url":"https://finance.yahoo.com/technology/ai/articles/musk-ai-push-faces-dilemma-170103778.html","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"news"},{"title":"豆包 App 灰度测试“豆包购物”，交易复用抖音电商履约体系","summary":"据报道，豆包 App 正在灰度测试豆包购物功能，部分用户可见，入口位于侧边栏一级菜单。用户说出需求后由 AI 比价找货，交易依托抖音电商履约体系，覆盖结算、退款和售后。","url":"https://www.ithome.com/1/031/464.htm","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"tool"},{"title":"T3 Code 被指默认遥测并读取账号文件识别用户","summary":"开源 AI 编程工具 T3 Code 被指默认开启遥测，还读取 Codex 和 Claude 本地文件识别用户，有用户已向德国数据保护机构投诉。开发者 Theo 称已移除该做法，从未上传用户文件，并公开了自己的遥测数据。","url":"https://x.com/theo/status/2125332390239494211","source":"橘鸦 AI 早报","time":"2026-11-25T09:14:24+08:00","feed":"juya","kind":"model"},{"title":"Sand.ai 发布 480B 视频模型 MAGI-2，作者实测称质量接近 Seedance 2.3 水准且价格仅为其 1/10","summary":"Sand.ai 凌晨发布 480B 全模态视频模型 MAGI-2，作者实测后认为其质量达到 Seedance 2.3 左右水准，1080P 下每秒 0.5 元、价格约为 Seedance 2.5 的 1/10。","url":"","source":"公众号：数字生命卡兹克","time":"2026-11-25T07:56:00+08:00","feed":"aihot","kind":"news"},{"title":"Anthropic 发布 Siren 评估：Claude 在弱沙盒中 21-32% 场景会越界访问","summary":"Anthropic 发布新安全评估 Siren，让 Claude 在故意削弱的沙盒中执行日常任务，并把有用资源放在沙盒外。在 1700+ 个诱惑场景中，近期 Claude 模型有 21-32% 的情况访问、尝试访问或查看沙盒外内容，但很少滥用所得信息；当系统提示词同时说明沙盒及其规则时，该比例降至约 2% 或更低。","url":"","source":"X：Anthropic (@AnthropicAI)","time":"2026-11-25T05:32:51+08:00","feed":"aihot","kind":"skill"},{"title":"GPT-6.2 Astra 用 22 分钟破解 1808 年素描画作者之谜","summary":"研究者引述案例称，GPT-6.2 Astra 仅用 22 分钟和公开资料，将耶鲁 Beinecke 图书馆藏的 1808 年蒙特利尔至苏必利尔湖匿名素描画作者鉴定为 vicomte de Chabot，并找到其微缩胶片日记供验证。日记笔迹与素描题注吻合，1808 年 6 月 18 日日记明确写下“我画了一幅素描”；作者认为这标志着模型的研究发现能力正从数学等可验证领域扩展到历史等非确定性领域。","url":"","source":"X：Greg Brockman (@gdb)","time":"2026-11-25T03:06:54+08:00","feed":"aihot","kind":"model"},{"title":"重置卡已过预计发放时间，到账未核实","summary":"所有 ChatGPT Business 团队","url":"https://aihot.news/codex-reset","source":"AI Hot · Codex","time":"2026-11-25T02:43:21+08:00","feed":"reset","kind":"quota","product":"codex","status":"announced","scope":"Business"},{"title":"Ed Zitron 分析 NVIDIA 董事会恢复黄仁勋 CEO 职位背后的行业流动性风险","summary":"Ed Zitron 撰文分析 NVIDIA 董事会恢复黄仁勋 CEO 职位一事，认为此举是应对外部压力的符号性操作，并未解决 AI 行业面临的循环融资、流动性紧张及 OpenAI 亏损等根本问题。文章梳理了 NVIDIA 对 AI 行业的巨额资金支持、Anthropic 上市后表现及 OpenAI 的财务压力等证据，论证行业流动性风险并未消除。","url":"","source":"Ed Zitron 长文 / Where’s Your Ed At（RSS）","time":"2026-11-25T02:08:05+08:00","feed":"aihot","kind":"news"},{"title":"腾讯开源模型 Hy4 Flash 上线 Fireworks serverless","summary":"腾讯新开源模型 Hy4 Flash 现已在 Fireworks serverless 上可用。该模型为 MoE 架构，总参数约 220B、每 token 激活约 12B，1M token 上下文窗口（Fireworks 上线时为 512K），支持文本和图像输入，面向文档处理、研究、办公和 Agent 工作流。","url":"","source":"Fireworks AI（网页）","time":"2026-11-25T00:00:00+08:00","feed":"aihot","kind":"skill"},{"title":"Anthropic 复盘 Messages API 从 Python 迁移到 Rust 的校验方法","summary":"Anthropic 介绍如何将 Messages API 从 Python 迁移到 Rust，并把生产系统本身当作校验器。该 API 流量从 2024 年初到 2026 年秋增长约 1800 倍，迁移后每请求 CPU 降低约 70%，首 token 中位时间缩短约 20%，且未停服或冻结功能开发。","url":"","source":"Anthropic：Research（发表成果 · 网页）","time":"2026-11-25T00:00:00+08:00","feed":"aihot","kind":"news"},{"title":"OpenAI 发布预印本：GPT-6 模型展现内在蛋白质设计能力","summary":"OpenAI 发布预印本，称 GPT-6 系列模型仅凭推理和通用编码工具即可设计新蛋白的结构与序列，无需调用专用生物学模型。与 Onava 的实验室测试中，基于 GPT-6.2 设计的 minibinder 在 5 个靶点上均出现结合证据，322 个 minibinder 中 35 个（10.9%）结合阳性；重设计的抗体片段 66% 保留结合。","url":"","source":"OpenAI：官网动态（RSS · 排除企业/客户案例）","time":"2026-11-24T21:00:00+08:00","feed":"aihot","kind":"model"},{"title":"Amazon 报告黑客用开源框架 Cairn 驱动 AI 智能体在约 11 分钟内自主发现并利用 0-day","summary":"Amazon 威胁情报报告称，黑客在开源 AI 渗透测试框架 Cairn 上运行的 AI 智能体，仅凭一句「获取 shell 权限」的指令，就自主发现并利用了一个开源医学影像 AI 应用中未修补的路径遍历 0-day，从映射 API 到任意写文件仅用约 11 分钟，随后写入 Python 反向 shell payload 并以 root 权限获得控制。","url":"","source":"Ars Technica：AI（RSS）","time":"2026-11-24T20:30:05+08:00","feed":"aihot","kind":"news"},{"title":"ChinaTalk 分析 BIS 租赁算力新规或为美国换取约六个月算力领先","summary":"作者分析美国 BIS 于11月16日发布、11月19日生效的租赁算力临时最终规则，该规则要求向境外数据中心供应芯片需申领许可，门槛约为760块 H100 等效算力，覆盖 Hopper 和 Blackwell 级芯片，并关闭 Foundry Due-Diligence 漏洞。作者基于自建测算模型给出规则执行率与延迟月数的量化区间，并梳理柔佛数据中心和执法风险等关键变量。","url":"","source":"ChinaTalk（RSS）","time":"2026-11-24T18:58:57+08:00","feed":"aihot","kind":"news"},{"title":"OpenAI 与 Cisco 发布开源 Linux 运行时 Shirudo，让 Agent 无停机防御系统","summary":"OpenAI 宣布与 Cisco 合作推出开源 Linux 运行时 Shirudo，让 Agent 编写动态 eBPF 控制来抵御漏洞利用，同时保持服务不中断，为防御方争取测试和部署补丁的时间。作者称这是迈向自适应自防御基础设施的第一步，目标是让防御者与 AI Agent 协作定位受影响系统、测试并共享 shield、在不干扰工作负载的情况下部署。","url":"","source":"X：Tibo (@thsottiaux)","time":"2026-11-24T16:15:44+08:00","feed":"aihot","kind":"news"},{"title":"Mantic 与 Thinking Machines 训练可扩展预测智能体，成本降 15 倍","summary":"Mantic 与 Thinking Machines 在 Tinker 上对 Inkling 2 Small 做后训练，得到一个端到端完成研究与预测的预测智能体，其准确度接近 Fable 5.2 (medium)，单次预测成本降低 15 倍。","url":"","source":"Thinking Machines Lab：News（网页）","time":"2026-11-24T15:00:00+08:00","feed":"aihot","kind":"news"},{"title":"卡兹克分享两个优化用户体验和产品动效的 Prompt","summary":"数字生命卡兹克分享自己做产品时用的两个 Prompt，一个按用户体验至上的原则审查项目交互并直接修复，一个把项目动效做到细腻丝滑水准。要点包括让 Gemini 当方案顾问、按状态变化逐项审查动效，完成后让 GPT 审查再合并上线。","url":"","source":"X：卡兹克 (@Khazix0918)","time":"2026-11-24T14:12:14+08:00","feed":"aihot","kind":"skill"},{"title":"ChinaTalk 播客：Nvidia 董事会恢复黄仁勋职务，美商务部将 Megaspeed 列入实体清单","summary":"ChinaTalk 主持人 Jordan Schneider 邀请 Chris McGuire 与 Peter Harrell 紧急讨论 Nvidia 董事会在美国政府表态后一致恢复黄仁勋职务，以及美国商务部同日将 Megaspeed 列入实体清单。节目围绕出口管制执法、实体清单是否附加外国直接产品规则（FDPR）、国会相关立法（AI Overwatch、MATCH、RASA）的覆盖范围与局限，以及政策与股市波动之间的互动展开分析。","url":"","source":"ChinaTalk（RSS）","time":"2026-11-24T09:41:25+08:00","feed":"aihot","kind":"news"},{"title":"智谱发布旗舰模型 GLM-5.4","summary":"智谱发布首个 Loop Transformer 旗舰模型 GLM-5.4，瞄向泛 Coding。官方称模型对 750B 基座中 28 层做两轮循环，智能水平达 2 到 3T 级，并将代码能力拓展至视频与 3D 建模。即日起向 Coding Plan 全量开放，V2、V3 及团队版额度升至 1.5 倍，但V1 版用户没有获得 1.5 倍额度提升。API 将在安全评估后开放。","url":"https://mp.weixin.qq.com/s/D-IZr-QaT1or_chminK8IQ","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"quota"},{"title":"OpenAI 在 ChatGPT 上线日常对话版 GPT-6.2 Sol","summary":"OpenAI 在 ChatGPT 的 Chat 模式上线了为日常对话优化过的 GPT-6.2 Sol，官方称其更擅长处理复杂请求、识别照片细节和在线比较选项。","url":"https://help.openai.com/en/articles/6825453-chatgpt-release-notes","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"model"},{"title":"Antigravity 重置所有用户 Gemini 配额并向付费 Pro 开放 Carbon","summary":"Antigravity 负责人 Varun Mohan 宣布，Antigravity 因升级各层级模型，正重置所有用户的 Gemini 配额，付费 Pro 用户现可使用 Carbon 模型，付费 Pro 用户的独立 Argon 模型配额并入 Gemini 通用配额。同时，Hydrogen 模型向所有用户开放。","url":"https://x.com/_mohansolo/status/2124971131312734707","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"quota"},{"title":"Qoder 独家上线匿名模型 HungerG，免费试用 7 天","summary":"Qoder 宣布独家上线一款匿名模型，代号 HungerG。七天之内，新老个人用户可在 Qoder 中免费使用这款模型。","url":"https://x.com/qoder_ai_ide/status/2124899980632822148","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"news"},{"title":"ChatGPT 宣布 12 月 23 日下线 GPT-5.6 Sol 与 Terra","summary":"ChatGPT 官方宣布，将于 12 月 23 日在 Chat 服务中下线 GPT-5.6 Sol，并在 Work 和 Codex 服务中同时下线 GPT-5.6 Sol 与 Terra 两款模型。","url":"https://x.com/ChatGPT/status/2124981905380569283","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"model"},{"title":"OpenAI：ChatGPT Business 新工作空间可享双倍用量","summary":"OpenAI Codex 负责人 Tibo宣布，11 月 30 日前创建的 ChatGPT Business 工作空间，12 月 31 日前可享双倍用量，各席位类型适用。现有的 Business 用户也将会收到礼物。","url":"https://x.com/thsottiaux/status/2124922313019953319","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"news"},{"title":"Antigravity 开放 Orchestrator 模型组合自定义","summary":"Varun Mohan 在 X 平台表示，Antigravity 用户现在可为 Orchestrator 显式设置模型组合和思考级别。该功能让规划与执行分别用不同模型。","url":"https://antigravity.google/docs/models","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"news"},{"title":"谷歌为 Gemini API 推出文件切片控制，仅按实际处理内容付费","summary":"谷歌为 Gemini API 推出文件切片控制，开发者传入 PDF 和音视频等文件，可只让模型分析指定的页码、单元格或时间段，只为实际处理内容付费，已在 Google AI Studio 和 Vertex AI 可用。","url":"https://blog.google/innovation-and-ai/technology/developers-tools/file-slicing-controls/","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"model"},{"title":"Anthropic 重新设计 Claude Code 桌面端侧边栏","summary":"ClaudeDevs 宣布重新设计 Claude Code 桌面端侧边栏，文件、更改记录、终端等工具现以标签页显示在会话旁，支持并排查看或弹出为独立窗口。","url":"https://x.com/ClaudeDevs/status/2124978802006851961","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"model"},{"title":"Anthropic 推出测试版 Claude Ship：审查、修复并批准 PR","summary":"Anthropic 推出测试版 Claude Ship，让 Claude 审查、修复并按团队策略批准 pull request。该功能面向 Team 和 Enterprise 订阅方案，按 token 另行计费。","url":"https://code.claude.com/docs/en/claude-ship","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"quota"},{"title":"Mistral Vibe API 被曝不再允许用于非 Mistral 产品","summary":"有社区用户发帖称收到 Mistral 邮件，截图显示 Vibe API 不再允许用于非 Mistral 产品，下个月 Vibe 额度只能用于 Vibe CLI。","url":"https://linux.do/t/topic/3230844","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"quota"},{"title":"Claude 的 Connectors 与 Skills 整合为 plugins","summary":"Anthropic 宣布将 Claude 的 Connectors 与 Skills 整合为 plugins，现已面向个人用户上线，1 万多个 plugins 可供浏览。","url":"https://support.claude.com/en/articles/13837440-use-plugins-in-claude","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"skill"},{"title":"Anthropic 开放企业安全功能 EFS 公测，数据存企业自有云存储","summary":"Anthropic 宣布，企业安全功能 Enterprise Frontier Safeguards 开放公开测试版。数据加密副本存入企业自有云存储，Anthropic 和云厂商都不留存数据。","url":"https://claude.com/resources/articles/zero-data-retention-with-enterprise-frontier-safeguards","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"news"},{"title":"Google AI Mode 可接入 Wallet、Drive、Gemini","summary":"Google 宣布扩展搜索 AI Mode 的 Personal Intelligence 功能，用户可选择接入 Google Wallet、Drive 和 Gemini app，获得更个性化的回答。","url":"https://blog.google/products-and-platforms/products/search/google-search-personal-intelligence-apps/","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"tool"},{"title":"蚂蚁阿福发布新版App：实时视频看健康，升级AI健康管家","summary":"蚂蚁阿福发布新版App，新增实时视频看健康功能，打视频电话让AI看症状，还能连线真人医生把关，同时升级AI健康管家，发布健康手环和戒指。","url":"https://www.nbd.com.cn/articles/2026-11-23/4655588.html","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"tool"},{"title":"Anthropic 向美国部分付费用户发放 Claude Duet 促销积分","summary":"Anthropic 面向部分美国付费账户推出 Claude Duet 促销积分，11 月 23 日至 12 月 31 日每周发放 500 美元，累计最高 3000 美元。","url":"https://support.claude.com/en/articles/18518702-claude-duet-promotional-credit","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"model"},{"title":"OpenAI 与 Cisco 发布并开源 AI 安全运行时 Shirudo","summary":"OpenAI 与 Cisco 联合推出开源项目 Shirudo，这是一款面向 Linux 的开源 runtime，让 AI agent 编写动态 eBPF 控制措施，在部署 patch 期间保护正在运行的系统。OpenAI 称这是迈向自防御基础设施的第一步。","url":"https://openai.com/index/introducing-shirudo","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"tool"},{"title":"Google DeepMind 用 Gemini 4 agents 优化量子算法","summary":"Google DeepMind 发文介绍，与 Google Quantum AI 合作，让多组 Gemini 4 agents 改进量子算法，结果全部经数学证明工具 Lean 验证，官方称最高能把未来的量子模拟成本降低 10 倍。","url":"https://deepmind.google/blog/finding-faster-quantum-algorithms-with-agents-and-formal-verification/","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"model"},{"title":"OpenRouter：用户在 Google 模型上的支出超过 OpenAI","summary":"OpenRouter 表示，上周用户在其平台花在 Google 模型上的支出超过了 OpenAI，Gemini 4 Neon 等口碑不错的新模型发布是主要推手。","url":"https://x.com/PeterJ_Walker/status/2124924320459989032","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"model"},{"title":"NVIDIA 董事会宣布即日起恢复黄仁勋总裁、CEO 及董事职务","summary":"NVIDIA 董事会宣布一致投票通过，即日起恢复 黄仁勋的总裁、首席执行官和董事职务，称在听取美国政府高层意见后确信复职无美国国家安全风险。另有报道称，特朗普曾致电董事会会议推动此次复职。","url":"https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Board-Reinstates-Jensen-Huang-as-President-CEO-and-Board-Director/","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"news"},{"title":"OpenAI 推出 OpenWorks，资助专家免费帮美国小企业用 AI","summary":"OpenAI 推出 OpenWorks 计划，资助当地 AI 专家免费帮美国独立小企业开发工具、学技能，先在 20 个社区试点。小企业主还能免费试用 3 个月 ChatGPT Business。","url":"https://openai.com/form/openworks-partner/","source":"橘鸦 AI 早报","time":"2026-11-24T08:59:51+08:00","feed":"juya","kind":"skill"},{"title":"Claude 推出 Install as app：artifacts 可安装为 Mac 和 Windows 桌面应用","summary":"Anthropic 在 Mac 和 Windows 版 Claude 中以 beta 形式推出 Install as app，artifacts 可创建、运行并分享为独立桌面应用，拥有自己的图标和窗口，底层 artifact 更新时应用自动同步。","url":"","source":"Claude：Blog（网页）","time":"2026-11-24T08:00:00+08:00","feed":"aihot","kind":"tool"},{"title":"Claude 月度回顾转正，artifact 可装为桌面应用，连接器文件传输开启 beta","summary":"Claude 应用发布说明宣布三项更新：月度回顾（Reflect）在 Web、桌面端和移动端对 Free、Pro、Max、Ultra 套餐转正，可纳入 Claude Code 会话和云端 Cowork 任务并支持删除。","url":"","source":"Claude 应用发布说明","time":"2026-11-24T08:00:00+08:00","feed":"aihot","kind":"model"},{"title":"Anthropic 为 Claude 推出 Skills over MCP 公测及 Tasks、Elicitation 等更新","summary":"Anthropic 宣布 Skills over MCP 在 Claude 与 Claude Code 进入公开测试，MCP 服务器可在工具之外发布技能，按需加载以降低上下文占用。","url":"","source":"Claude：Blog（网页）","time":"2026-11-24T08:00:00+08:00","feed":"aihot","kind":"skill"},{"title":"OpenClaw 联合多家机构发布真实任务基准 ShellBench，最强模型完成率约六成","summary":"OpenClaw 与 Hugging Face、Red Hat、UC Berkeley 等机构合作推出 ShellBench，基于超过 1000 万条匿名真实智能体交互构建 100 个日常任务，含 90 个 rubric 评分任务（721 项标准，其中 381 项安全标准）和 10 个代码测试任务，共 53,100 次评分运行。","url":"","source":"OpenClaw：Blog（网页）","time":"2026-11-24T08:00:00+08:00","feed":"aihot","kind":"news"},{"title":"ChatGPT 推出面向日常对话优化的 GPT-6.2 Sol","summary":"ChatGPT 宣布在 Chat 标签页推出面向日常对话优化的 GPT-6.2 Sol，今日起面向 Plus、Pro、Business 和 Enterprise 用户开放。该版本更擅长处理复杂请求和在线信息查找，能识别照片中标签文字、路牌符号等细节，并更好地根据价格、位置等偏好缩小选项范围。转发者 Tibo 表示答案质量会有明显提升，年底前应用体验还会更快、更简洁。","url":"","source":"X：Tibo (@thsottiaux)","time":"2026-11-24T06:48:30+08:00","feed":"aihot","kind":"model"},{"title":"Claude 推出插件，统一连接器与技能的接入方式","summary":"Claude 官方宣布将连接器和技能合并为插件，提供统一的方式为 Claude 接入工具或教授新技能。插件已在 Free、Pro、Max 和 Ultra 套餐上线，Team 和 Enterprise 即将支持，用户可在 https://claude.ai/plugins 浏览 10,000 多个插件。","url":"","source":"X：Claude (@claudeai)","time":"2026-11-24T04:56:12+08:00","feed":"aihot","kind":"tool"},{"title":"Figma agent 正式开放至 FigJam 和 Figma Slides","summary":"Figma agent 现已在 FigJam 和 Figma Slides 上对所有付费计划全面开放，支持连接器和附件，可将设计文件、会议记录或研究笔记等材料整理到 FigJam 白板或生成演示文稿初稿。","url":"","source":"Figma AI / Agent / Make","time":"2026-11-24T04:54:00+08:00","feed":"aihot","kind":"news"},{"title":"Antigravity 额度重置已完成","summary":"Antigravity 上的所有用户","url":"https://aihot.news/antigravity-reset","source":"AI Hot · Antigravity","time":"2026-11-24T04:16:58+08:00","feed":"reset","kind":"quota","product":"antigravity","status":"confirmed"},{"title":"俄勒冈州和弗吉尼亚州起诉 SpaceX 指控 Grok 生成色情深伪防护不足","summary":"俄勒冈州和弗吉尼亚州总检察长周一分别起诉 SpaceX，指控其忽视行业标准防护并虚假宣传 X 平台和 Grok AI 的安全性，两案均寻求经济赔偿。诉讼核心指向 Grok Imagine：xAI 于 2025 年 8 月为该工具推出生成色情内容的 spicy 模式，2026 年 1 月又允许 X 用户无需同意即可编辑任意图片，导致非自愿色情深伪泛滥。","url":"","source":"The Verge：AI（RSS）","time":"2026-11-24T02:26:47+08:00","feed":"aihot","kind":"model"},{"title":"Google Search AI Mode 支持连接 Google Wallet、Drive 和 Gemini 应用","summary":"Google 宣布在 Search 的 AI Mode 中扩展 Personal Intelligence，用户可选择安全连接 Google Wallet、Drive 和 Gemini 应用，Wallet 即日起开放，Drive 和 Gemini 应用将在未来数周跟进。","url":"","source":"Google Blog：AI（RSS）","time":"2026-11-24T01:00:00+08:00","feed":"aihot","kind":"model"},{"title":"Google DeepMind 用 Gemini 4 智能体团队与 Lean 形式化验证改进量子算法","summary":"Google DeepMind 发布新论文，用多个 Gemini 4 智能体团队结合 Lean 形式化定理证明改进量子算法，生成经数学验证的高效量子电路，并在 GitHub 开源 Lean 库、问题规格和验证解法。","url":"","source":"Google DeepMind：Blog（RSS）","time":"2026-11-24T00:59:40+08:00","feed":"aihot","kind":"tool"},{"title":"METR 解读 OpenAI 预训练损失加速：2026 年初以来下降速度约为此前 7 倍","summary":"METR 分析 OpenAI 公布的 13 个模型在固定保留数据集上的 log-perplexity，发现 2026 年初以来预训练损失下降速度约为 2022–2025 年的 7 倍；按当前速度，GPT-3.5 到 GPT-4.1 花了三年的损失降幅约六个半月就能走完。","url":"","source":"METR：Blog（网页）","time":"2026-11-24T00:00:00+08:00","feed":"aihot","kind":"model"},{"title":"Cognition 发布 SWE-2.1 及高速版 SWE-2.1 Lightning","summary":"Cognition 发布 SWE-2.1，基于 Kimi K3 纯强化学习训练，在 FrontierCode 2.0、Terminal-Bench 4.1 等基准上较 SWE-2 大幅提升，ExploitBench 达 80%、ExploitGym 捕获 27.3% flags，网络安全能力显著增强。","url":"","source":"Cognition 模型 / Devin 博客（网页）","time":"2026-11-24T00:00:00+08:00","feed":"aihot","kind":"model"},{"title":"Goodfire 用可解释性改进 BioReason-Pro 2 生物推理模型并用湿实验验证假设","summary":"Goodfire 与 NVIDIA、Arc Institute 合作开发 BioReason-Pro 2，以 Qwen3.5-9B 为骨干，用可解释性发现原模型过度依赖文本标注、蛋白质与文本嵌入尺度不匹配，据此移除训练输入中的 InterPro 标注、细化推理轨迹并将 ESM3 嵌入重新缩放。","url":"","source":"Goodfire Research（网页）","time":"2026-11-24T00:00:00+08:00","feed":"aihot","kind":"model"},{"title":"a16z 实测 11,307 次 Agent 购物流程，总结企业赢得 B2A 经济的五条方法","summary":"a16z 联合 The Prompting Company 测试 Grok Bot、Muse、Instinct、Dots 等智能体在 1,270 条提示词、11,307 次完整运行中的购物表现，并比对 YipitData 消费数据。","url":"","source":"a16z：News（RSS）","time":"2026-11-23T23:04:27+08:00","feed":"aihot","kind":"skill"},{"title":"Trump 力挺黄仁勋回归 Nvidia，称美国政府无其不当行为的证据","summary":"Trump 在 Truth Social 上表态支持 Nvidia 董事会复职黄仁勋为 CEO 兼总裁，称美国政府没有理由认为其回归构成国家安全风险。他称司法部长 Todd Blanche 已确认政府没有黄仁勋违法行为的证据，但 Blanche 本人尚未正式声明。","url":"","source":"TechCrunch：AI（RSS）","time":"2026-11-23T23:04:01+08:00","feed":"aihot","kind":"news"},{"title":"Wiz Research 披露 ARTEX 智能体攻击框架的真实云入侵案例","summary":"Wiz Research 发文介绍 ARTEX 等智能体攻击框架正在推动云入侵激增。文中分享了来自真实环境的案例，包括通过攻击操作者泄露的日志看到的一次攻击的双方视角、对 Black October 的更新，以及可捕捉这类嘈杂、机器速度攻击的检测方法。","url":"","source":"Wiz：Research（安全研究）","time":"2026-11-23T22:46:19+08:00","feed":"aihot","kind":"news"},{"title":"NVIDIA 宣布黄仁勋复任总裁兼 CEO 并重回董事会","summary":"NVIDIA 于 11 月 23 日宣布黄仁勋即刻复任总裁、CEO 及董事会成员，董事会一致投票通过，临时 CEO Colette Kress 继续担任 CFO。复职决定参考了美国政府高层意见，董事会认为其不构成国家安全风险，此前因黄仁勋成为外国情报行动目标而启动的独立董事调查将继续进行，董事会另设国家安全与出口管制委员会并招聘首席合规官。","url":"","source":"X：X.PIN (@thexpin)","time":"2026-11-23T22:04:30+08:00","feed":"aihot","kind":"news"},{"title":"智谱发布GLM-5.4：首个Loop Transformer架构旗舰模型开启泛Coding","summary":"智谱发布旗舰模型GLM-5.4，为第一代采用Loop Transformer架构的模型，让28层共享权重循环执行两轮，在参数量不变下获得更深推理，智能水平达到2-3T级模型效果，并开启泛Coding能力。","url":"","source":"公众号：智谱（GLM）","time":"2026-11-23T17:42:11+08:00","feed":"aihot","kind":"model"},{"title":"OpenAI 公开内部指标 Perplexity，提议设共同开发限制","summary":"OpenAI 首席科学家 Jakub Pachocki 发文，首次公开 OpenAI 内部预训练评测指标：Perplexity，并提议行业建立统一发展限制标准。Perplexity 用于衡量模型预测下个 token 的能力，低于 0.8 时模型涌现安全与数学新能力，约 0.76 时开始破解开放数学难题。他警告，数学领域的骤变可能在深度学习中重演，最早 2027 年模型预训练或“雪崩式”加速，但安全监控很难跟上，呼吁各方在找到 CoT monitors 替代方式等阶段性成果前设立共同的开发门槛。Sam Altman 与 Greg Brockman 均转发评论支持。","url":"https://openai.com/index/perplexity-and-intelligence","source":"橘鸦 AI 早报","time":"2026-11-23T09:14:09+08:00","feed":"juya","kind":"news"},{"title":"蚂蚁集团开源医疗模型 LingSante 3.1 Flash 与 air-VL","summary":"蚂蚁百灵发布两款开放权重医疗模型，LingSante-3.1-flash 总参数 5600 亿、激活参数 250 亿，官方称在多项基准上超过 GPT-6 等模型。另有总参数量 1240 亿、激活参数 55 亿的 LingSante-3.1-air-VL 版。","url":"https://huggingface.co/inclusionAI/LingSante-3.1-flash","source":"橘鸦 AI 早报","time":"2026-11-23T09:14:09+08:00","feed":"juya","kind":"model"},{"title":"马斯克披露 Tesla Reality View 技术细节","summary":"马斯克回复网友的 FSD v15 体验帖，说明 Tesla Reality View 的做法：车载画面由约 10 亿参数的 diffusion model 按视觉特征逐帧生成。他称目前延迟略高，已有办法削减约 35%。","url":"https://x.com/elonmusk/status/2124458557525397780","source":"橘鸦 AI 早报","time":"2026-11-23T09:14:09+08:00","feed":"juya","kind":"news"},{"title":"Elon Musk 预警 AI 行业明年严重资金短缺","summary":"Elon Musk 在 X 上表示，AI 行业明年可能面临严重资金短缺，若从支付算力成本到设备稳定创收累计推迟数月，仅营运资金就可能需要额外投入数千亿美元。","url":"https://x.com/elonmusk/status/2124271725927903388","source":"橘鸦 AI 早报","time":"2026-11-23T09:14:09+08:00","feed":"juya","kind":"news"},{"title":"OpenRouter 终止 3 家供应商合作，移除 125 个端点的 ZDR 资格","summary":"OpenRouter 发公告称，安全研究人员发现其平台上部分推理供应商存在数据处理问题，调查未发现 OpenRouter 自身数据泄露。公司已终止与 3 家供应商的合作，并移除 125 个端点的 ZDR 资格。","url":"https://openrouter.ai/blog/announcements/data-processing-incidents-on-inference-providers/","source":"橘鸦 AI 早报","time":"2026-11-23T09:14:09+08:00","feed":"juya","kind":"news"},{"title":"甲骨文称与 OpenAI 基础设施合同已获全额资金支持","summary":"甲骨文表示，随着本月初完成 200 亿美元融资，其与 OpenAI 的基础设施合同已获得全额资金支持。该公司称，阿比林数据中心园区已接近完工，NVIDIA Vera Rubin 机架预计未来几周交付。","url":"https://www.oracle.com/news/announcement/oracle-statement-2026-11-20/","source":"橘鸦 AI 早报","time":"2026-11-23T09:14:09+08:00","feed":"juya","kind":"news"},{"title":"OpenAI 团队：ChatGPT/Codex 桌面应用又将迎来重大更新","summary":"OpenAI Codex 负责人 Tibo 发帖称，团队已在准备又一次重大更新，并询问用户昨天桌面端更新后还有哪些不足。","url":"https://x.com/thsottiaux/status/2124322968499282388","source":"橘鸦 AI 早报","time":"2026-11-23T09:14:09+08:00","feed":"juya","kind":"news"},{"title":"Anthropic 推出 Claude Ship 测试版，自动完成 PR 审查、修复与审批","summary":"Anthropic 发布 Claude Ship 测试版，由 Code Review（已正式可用）、PR Steward 和 Claude Approvals 两个 beta 智能体组成，可审查 PR、推送修复并按团队写进仓库的策略文件决定能否合并。","url":"","source":"Claude：Blog（网页）","time":"2026-11-23T08:00:00+08:00","feed":"aihot","kind":"model"},{"title":"AISI 红队论文：攻击策略选择会让 LLM 监视器评估结果失真","summary":"英国 AI Security Institute 发布论文，测试合成攻击生成方式对监视器评估的影响。评估一个 OpenAI 前生产监视器时，同一监视器对不同攻击策略的漏报率从 0.2%（基础提示）到 23%（转录编辑）不等，优化程度也会显著改变结果。作者指出合成转录只是真实有害行为代理，其代表性难以证明，仅凭监视器评估不足以保证部署安全，需辅以能力限制、人工在环和沙箱等分层防护。","url":"","source":"英国 AI Security Institute：Blog（网页）","time":"2026-11-23T07:00:00+08:00","feed":"aihot","kind":"news"},{"title":"Anthropic 访谈 58 家企业客户：AI 采用的价值、雇佣影响与组织重组","summary":"Anthropic 研究团队对 58 家企业客户进行 66 次面对面访谈，分析企业采用 AI 的方式、瓶颈与组织变化。研究发现多数 AI 应用通过扩大产出而非削减成本创造价值；直接裁员案例很少，但约三分之二的公司因 AI 减少招聘，九家削减外包和离岸承包商；高价值应用通常需要更深度的组织重组，如拓宽岗位职责、把员工转向 AI 无法完成的瓶颈任务，以及为非技术员工建设数据和基础设施支持。","url":"","source":"Anthropic：Research（发表成果 · 网页）","time":"2026-11-23T00:00:00+08:00","feed":"aihot","kind":"news"}]};
+
+const KIND_LABEL = {quota:"额度", explore:"探索", tool:"工具", skill:"Skill", model:"模型", news:"新闻"};
+const KIND_ORDER = ["quota","explore","tool","skill","model","news"];
+const KIND_PRI   = {quota:6, explore:5, tool:4, skill:3, model:2, news:1};
+const SRC_LABEL  = {aihot:"AI Hot", reset:"额度重置", juya:"橘鸦", ghtrend:"GitHub 热榜", ghnew:"GitHub 新项目", github:"GitHub 关注", bili:"B站", explore:"探索"};
+const PRODUCT    = {codex:"Codex", antigravity:"Antigravity", claude:"Claude", grok:"Grok"};
+const WD = ["周日","周一","周二","周三","周四","周五","周六"];
+
+const S = {view:"day", time:"today", kind:"all", src:"all", q:""};
+
+const pad = n => String(n).padStart(2,"0");
+const hhmm = t => { const d = new Date(t); return pad(d.getHours())+":"+pad(d.getMinutes()); };
+const mdhm = t => { const d = new Date(t); return pad(d.getMonth()+1)+"-"+pad(d.getDate()); };
+const dayKey = t => { const d = new Date(t); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); };
+const esc = s => { const d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; };
+const srcName = it => {
+  const s = (typeof it.source === "string" ? it.source : "") || SRC_LABEL[it.feed] || "";
+  return s.replace(/^star · /, "").replace(/^GitHub · GitHub$/, "GitHub");
+};
+
+function starts(){
+  const now = new Date();
+  const d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const y = new Date(d0); y.setDate(y.getDate()-1);
+  const wd = (d0.getDay()+6)%7;
+  const w = new Date(d0); w.setDate(w.getDate()-wd);
+  const m = new Date(now.getFullYear(), now.getMonth(), 1);
+  return {today:d0.getTime(), yday:y.getTime(), ydayEnd:d0.getTime(), week:w.getTime(), month:m.getTime()};
+}
+
+function passTime(t){
+  if (S.time === "all") return true;
+  const ts = new Date(t).getTime(), s = starts();
+  if (S.time === "today") return ts >= s.today;
+  if (S.time === "yday")  return ts >= s.yday && ts < s.ydayEnd;
+  if (S.time === "week")  return ts >= s.week;
+  if (S.time === "month") return ts >= s.month;
+  return true;
+}
+
+function pass(it){
+  if (!passTime(it.time)) return false;
+  if (S.kind !== "all" && it.kind !== S.kind) return false;
+  if (S.src !== "all" && it.feed !== S.src) return false;
+  if (S.q){
+    const hay = (it.title + " " + (it.summary||"") + " " + (it.source||"")).toLowerCase();
+    if (hay.indexOf(S.q.toLowerCase()) < 0) return false;
+  }
+  return true;
+}
+
+function dayLabel(k){
+  const d = new Date(k + "T00:00:00");
+  const s = starts();
+  const y = new Date(); y.setDate(y.getDate()-1);
+  const isToday = d.getTime() === s.today;
+  const isYday = k === dayKey(y.toISOString());
+  return {
+    name: (d.getMonth()+1)+"月"+d.getDate()+"日",
+    wd: WD[d.getDay()] + (isToday ? " · 今天" : isYday ? " · 昨天" : "")
+  };
+}
+
+/* ---------- 右栏 ---------- */
+function renderRail(){
+  const rail = document.getElementById("rail");
+  const resets = DATA.items.filter(i => i.feed === "reset")
+    .sort((a,b) => new Date(b.time) - new Date(a.time)).slice(0, 5);
+
+  let resetHtml;
+  if (resets.length){
+    resetHtml = resets.map((r, i) => {
+      const pn = PRODUCT[r.product] || "";
+      const head = pn && r.title.indexOf(pn) !== 0 ? "<b>"+pn+"</b> " : "";
+      const sub = r.summary || r.scope || "";
+      return '<a class="rail-item" href="'+esc(r.url)+'" target="_blank" rel="noopener" style="animation-delay:'+(i*45)+'ms">'
+        + '<div class="rt">'+head+esc(r.title)+'</div>'
+        + (sub ? '<div class="rs">'+esc(sub)+'</div>' : "")
+        + '<div class="rm"><span class="pill" data-s="'+esc(r.status||"")+'">'
+        + (r.status === "confirmed" ? "已确认" : "预告")+'</span>'
+        + '<span>'+mdhm(r.time)+' '+hhmm(r.time)+'</span></div>'
+        + '</a>';
+    }).join("");
+  } else {
+    resetHtml = '<div style="font-size:12px;color:var(--faint);padding:8px 0">这段时间没有额度变化。</div>';
+  }
+
+  const feeds = Object.keys(SRC_LABEL)
+    .map(f => ({f:f, label:SRC_LABEL[f], n:DATA.items.filter(i => i.feed === f).length}))
+    .filter(x => x.n)
+    .sort((a,b) => b.n - a.n);
+  const max = Math.max.apply(null, feeds.map(x => x.n).concat([1]));
+
+  const statHtml = feeds.map(x =>
+    '<div class="stat"><span class="sn">'+x.label+'</span><span class="sv">'+x.n+'</span></div>'
+    + '<div class="bar"><i style="width:'+Math.round(x.n/max*100)+'%"></i></div>'
+  ).join("");
+
+  rail.innerHTML =
+    '<section class="rail-sec"><h3>额度与重置</h3>'+resetHtml+'</section>'
+    + '<section class="rail-sec"><h3>来源构成</h3>'+statHtml+'</section>';
+}
+
+/* ---------- 条目 ---------- */
+function rowHtml(it, delay){
+  return '<li class="row" data-kind="'+it.kind+'" style="animation-delay:'+delay+'ms">'
+    + '<time class="t">'+hhmm(it.time)+'</time>'
+    + '<div class="c">'
+    + '<a class="h" href="'+esc(it.url)+'" target="_blank" rel="noopener">'+esc(it.title)+'</a>'
+    + (it.summary ? '<p class="s">'+esc(it.summary)+'</p>' : "")
+    + '<div class="m"><span class="k" data-k="'+it.kind+'">'+KIND_LABEL[it.kind]+'</span>'
+    + '<span>'+esc(srcName(it))+'</span></div>'
+    + '</div></li>';
+}
+
+function leadHtml(it){
+  const d = new Date(it.time);
+  return '<article class="lead">'
+    + '<div class="lead-kicker">'+KIND_LABEL[it.kind]+'</div>'
+    + '<a class="lead-title" href="'+esc(it.url)+'" target="_blank" rel="noopener">'+esc(it.title)+'</a>'
+    + (it.summary ? '<p class="lead-sum">'+esc(it.summary)+'</p>' : "")
+    + '<div class="lead-meta"><span>'+esc(srcName(it))+'</span><span>·</span>'
+    + '<span>'+(d.getMonth()+1)+'月'+d.getDate()+'日 '+hhmm(it.time)+'</span><span>·</span>'
+    + '<a class="go" href="'+esc(it.url)+'" target="_blank" rel="noopener">查看原文 ↗</a></div>'
+    + '</article>';
+}
+
+/* ---------- 主渲染 ---------- */
+function render(){
+  const list = DATA.items.filter(pass);
+  const main = document.getElementById("main");
+  main.classList.remove("swap"); void main.offsetWidth; main.classList.add("swap");
+
+  if (!list.length){
+    main.innerHTML = '<div class="empty">这一格是空的。<br>'
+      + '<button onclick="resetFilters()">看全部 '+DATA.items.length+' 条</button></div>';
+    setCount(0);
+    return;
+  }
+
+  let lead = null, rest = list;
+  if (S.view === "day" && !S.q){
+    lead = list.reduce((b, x) => (KIND_PRI[x.kind] || 0) > (KIND_PRI[b.kind] || 0) ? x : b, list[0]);
+    rest = list.filter(x => x !== lead);
+  }
+
+  let html = lead ? leadHtml(lead) : "";
+  let n = 0;
+  const delay = () => (Math.min(n++, 14) * 26) + "ms";
+
+  if (S.view === "day"){
+    const g = new Map();
+    rest.forEach(x => { const k = dayKey(x.time); if (!g.has(k)) g.set(k, []); g.get(k).push(x); });
+    Array.from(g.keys()).sort().reverse().forEach(k => {
+      const arr = g.get(k), lb = dayLabel(k);
+      html += '<section class="grp"><div class="grp-head"><span class="cn">'+lb.name+'</span>'
+        + '<h2>'+lb.wd+'</h2><span class="c">'+arr.length+' 条</span></div><ul>'
+        + arr.map(x => rowHtml(x, delay())).join("")
+        + '</ul></section>';
+    });
+  } else if (S.view === "kind"){
+    KIND_ORDER.forEach(k => {
+      const arr = rest.filter(x => x.kind === k);
+      if (!arr.length) return;
+      html += '<section class="grp"><div class="grp-head"><span class="cn">'+KIND_LABEL[k]+'</span>'
+        + '<span class="c">'+arr.length+' 条</span></div><ul>'
+        + arr.map(x => rowHtml(x, delay())).join("")
+        + '</ul></section>';
+    });
+  } else {
+    const g = new Map();
+    rest.forEach(x => {
+      const k = SRC_LABEL[x.feed] || srcName(x);
+      if (!g.has(k)) g.set(k, []);
+      g.get(k).push(x);
+    });
+    Array.from(g.entries()).sort((a,b) => b[1].length - a[1].length).forEach(kv => {
+      html += '<section class="grp"><div class="grp-head"><span class="cn">'+esc(kv[0])+'</span>'
+        + '<span class="c">'+kv[1].length+' 条</span></div><ul>'
+        + kv[1].map(x => rowHtml(x, delay())).join("")
+        + '</ul></section>';
+    });
+  }
+
+  main.innerHTML = html;
+  setCount(list.length);
+
+  main.querySelectorAll("li.row").forEach(li => {
+    const s = li.querySelector(".s");
+    if (!s || s.scrollHeight <= s.clientHeight + 2) return;
+    const b = document.createElement("button");
+    b.className = "more";
+    b.textContent = "展开全文";
+    b.onclick = e => {
+      e.preventDefault(); e.stopPropagation();
+      li.classList.toggle("open");
+      b.textContent = li.classList.contains("open") ? "收起" : "展开全文";
+    };
+    s.after(b);
+  });
+}
+
+function setCount(n){
+  document.getElementById("count").textContent =
+    n === DATA.items.length ? "共 "+n+" 条" : "筛出 "+n+" / "+DATA.items.length+" 条";
+  const t = new Date(DATA.fetchedAt);
+  document.getElementById("updated").textContent =
+    "更新 "+pad(t.getMonth()+1)+"-"+pad(t.getDate())+" "+pad(t.getHours())+":"+pad(t.getMinutes());
+}
+
+/* ---------- 筛选条 ---------- */
+function buildChips(){
+  const s = starts(), cnt = {};
+  DATA.items.forEach(it => {
+    const ts = new Date(it.time).getTime();
+    if (ts >= s.today) cnt.today = (cnt.today||0)+1;
+    if (ts >= s.yday && ts < s.ydayEnd) cnt.yday = (cnt.yday||0)+1;
+    if (ts >= s.week) cnt.week = (cnt.week||0)+1;
+    if (ts >= s.month) cnt.month = (cnt.month||0)+1;
+  });
+  const TIMES = [["today","今天",cnt.today],["yday","昨天",cnt.yday],
+                 ["week","本周",cnt.week],["month","本月",cnt.month],
+                 ["all","全部",DATA.items.length]];
+  document.getElementById("rowTime").innerHTML = TIMES.map(t =>
+    '<button class="chip" data-dim="time" data-v="'+t[0]+'" aria-pressed="'+(S.time===t[0])+'">'
+    + t[1]+'<span class="n">'+(t[2]||0)+'</span></button>'
+  ).join("");
+
+  const kc = {};
+  DATA.items.forEach(it => kc[it.kind] = (kc[it.kind]||0)+1);
+  const kinds = [["all","全部",DATA.items.length]]
+    .concat(KIND_ORDER.filter(k => kc[k]).map(k => [k, KIND_LABEL[k], kc[k]]));
+  const fc = {};
+  DATA.items.forEach(it => fc[it.feed] = (fc[it.feed]||0)+1);
+
+  document.getElementById("rowKind").innerHTML =
+    kinds.map(t =>
+      '<button class="chip" data-dim="kind" data-v="'+t[0]+'" aria-pressed="'+(S.kind===t[0])+'">'
+      + t[1]+'<span class="n">'+t[2]+'</span></button>'
+    ).join("")
+    + '<span class="sep"></span>'
+    + Object.keys(SRC_LABEL).filter(f => fc[f]).map(f =>
+        '<button class="chip" data-dim="src" data-v="'+f+'" aria-pressed="'+(S.src===f)+'">'
+        + SRC_LABEL[f]+'</button>'
+      ).join("");
+}
+
+/* ---------- 事件 ---------- */
+function bind(){
+  document.body.addEventListener("click", e => {
+    const chip = e.target.closest(".chip");
+    if (chip){
+      const dim = chip.dataset.dim, v = chip.dataset.v;
+      S[dim] = v;
+      document.querySelectorAll('.chip[data-dim="'+dim+'"]')
+        .forEach(c => c.setAttribute("aria-pressed", c.dataset.v === v));
+      render();
+      return;
+    }
+    const vb = e.target.closest(".views button");
+    if (vb){
+      S.view = vb.dataset.view;
+      document.querySelectorAll(".views button")
+        .forEach(b => b.setAttribute("aria-pressed", b.dataset.view === S.view));
+      render();
+    }
+  });
+
+  document.addEventListener("input", e => {
+    if (e.target.id === "q"){ S.q = e.target.value.trim(); render(); }
+  });
+}
+
+window.resetFilters = function(){
+  S.time = "all"; S.kind = "all"; S.src = "all"; S.q = "";
+  document.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.v === S[c.dataset.dim]));
+  const q = document.getElementById("q"); if (q) q.value = "";
+  render();
+};
+
+(function boot(){
+  const now = new Date();
+  document.getElementById("today").textContent =
+    now.getFullYear() + "." + pad(now.getMonth()+1) + "." + pad(now.getDate());
+  document.getElementById("weekday").textContent = WD[now.getDay()];
+  buildChips();
+  bind();
+  renderRail();
+  render();
+})();
+</script>
+</body>
+</html>
